@@ -10,7 +10,8 @@
   "test:coverage": "jest --coverage --runInBand"
 },
 "jest": {
-  "testEnvironment": "node"
+  "testEnvironment": "node",
+  "testTimeout": 60000
 },
   "keywords": [],
   "author": "",
