@@ -2,6 +2,12 @@ const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const AppError = require('../utils/AppError');
 
+
+// Picks only the fields that are safe to send to the client
+function toPublicUser(user) {
+    return { id: user._id, name: user.name, email: user.email, role: user.role };
+  }
+
 // Creates a new user. Public sign-up always creates a normal "user".
 async function register({ name, email, password }) {
     if (!name || !email || !password) {
@@ -16,7 +22,7 @@ async function register({ name, email, password }) {
     const hashedPassword = await bcrypt.hash(password, 10);
     const user = await User.create({ name, email, password: hashedPassword });
   
-    return { id: user._id, name: user.name, email: user.email, role: user.role };
+    return toPublicUser(user);
   }
   
-  module.exports = { register };
+  module.exports = { register, toPublicUser };
