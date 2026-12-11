@@ -10,6 +10,7 @@ async function register(req, res, next) {
   }
 }
 
+// Handles POST /api/auth/login
 async function login(req, res, next) {
   try {
     const result = await authService.login(req.body);

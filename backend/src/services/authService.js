@@ -1,6 +1,8 @@
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const AppError = require('../utils/AppError');
+const { signToken } = require('../utils/token');
+
 
 
 // Picks only the fields that are safe to send to the client
@@ -37,11 +39,7 @@ async function register({ name, email, password }) {
       throw new AppError('Invalid email or password' , 401);
     }
 
-    const token =  jwt.sign(
-      {id: user._id,role:user.role},
-      process.env.JWT_SECRET,
-      {expiresIn : '1d'}
-    );
+    const token = signToken(user);
 
     return {token , user : toPublicUser(user)};
   }

@@ -1,12 +1,15 @@
+require('dotenv').config();
 const mongoose = require('mongoose');
-const {MongoMemoryServer} = require('mongodb-memory-server');
 
-let mongo;
-
-// Starts a temporary database for tests
+// Connects to a separate Atlas database used only by tests
 async function connect() {
-  mongo = await MongoMemoryServer.create();
-  await mongoose.connect(mongo.getUri());
+  const uri = process.env.MONGO_URI_TEST;
+
+  // Safety check: tests delete all data, so never run them on the real database
+  if (!uri || !uri.includes('test')) {
+    throw new Error('Set MONGO_URI_TEST to a database whose name contains "test"');
+  }
+  await mongoose.connect(uri);
 }
 
 // Empties every collection between tests
@@ -17,10 +20,9 @@ async function clear() {
   }
 }
 
-// Shuts the temporary database down
+// Closes the connection
 async function close() {
   await mongoose.disconnect();
-  await mongo.stop();
 }
 
 module.exports = { connect, clear, close };
