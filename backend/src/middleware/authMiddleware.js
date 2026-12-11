@@ -1,4 +1,4 @@
-const jwt = require('jsonwebtoken');
+const { verifyToken } = require('../utils/token');
 const AppError = require('../utils/AppError');
 
 // Checks that the request carries a valid login token.
@@ -13,7 +13,7 @@ function authenticate(req, res, next) {
   }
 
   try {
-    const payload = jwt.verify(token, process.env.JWT_SECRET);
+    const payload = jwt.verifyToken(token);
     req.user = { id: payload.id, role: payload.role };
     next();
   } catch (err) {

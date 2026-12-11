@@ -12,4 +12,8 @@ function signToken(user) {
     );
 }
 
-module.exports = { signToken };
+function verifyToken(token) {
+    return jwt.verify(token,process.env.JWT_SECRET);
+}
+
+module.exports = { signToken , verifyToken};
