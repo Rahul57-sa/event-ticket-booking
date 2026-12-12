@@ -130,9 +130,7 @@ describe('DELETE /api/events/:id', () => {
       expect(res.status).toBe(404);
     });
 
-    it.todo('returns 404 when booking a deleted event (add with Feature 10)');
-    it.todo('returns 404 when adding seats to a deleted event (add with Feature 9)');
-
+   
     it('returns 404 when the same event is deleted twice', async () => {
       const event = await saveEvent();
       const adminToken = await tokenFor('admin');

@@ -2,6 +2,7 @@ const { Event, NOT_DELETED } = require('../models/Event');
 const { Booking } = require('../models/Booking');
 const AppError = require('../utils/AppError');
 const { assertValidId, assertWholeNumber, roundMoney } = require('../utils/validators');
+const { toBookingListItem } = require('../utils/bookingView');
 
 // Takes the seats in ONE database step: it only matches an upcoming event that
 // still has enough seats, and subtracts them at the same moment. Two people can
@@ -64,26 +65,7 @@ async function bookEvent(userId, eventId, tickets) {
   }
 }
 
-// The part of an event that "My bookings" shows. Anything else stays private.
-function toEventSummary(event) {
-  if (!event) {
-    return null;
-  }
-  return {
-    id: event._id,
-    eventCode: event.eventCode,
-    name: event.name,
-    venue: event.venue,
-    category: event.category,
-    date: event.date,
-    status: event.status,
-  };
-}
 
-// A booking can be cancelled while it is confirmed and its event has not started.
-function canCancelBooking(booking, now) {
-  return booking.status === 'confirmed' && Boolean(booking.event) && booking.event.date > now;
-}
 
 // Returns the logged-in user's bookings, newest first, each with its event summary.
 // Data comes from the "bookings" collection; booking.event is filled in from the
@@ -95,16 +77,7 @@ async function getMyBookings(userId) {
     .populate('event', 'eventCode name venue category date status');
 
   const now = new Date();
-  return bookings.map((booking) => ({
-    id: booking._id,
-    tickets: booking.tickets,
-    pricePerTicket: booking.pricePerTicket,
-    totalPrice: booking.totalPrice,
-    bookedAt: booking.bookedAt,
-    status: booking.status,
-    canCancel: canCancelBooking(booking, now),
-    event: toEventSummary(booking.event),
-  }));
+  return bookings.map((booking) => toBookingListItem(booking, now));
 }
 
 module.exports = { bookEvent, getMyBookings };
