@@ -13,6 +13,59 @@ beforeAll(async () => {
 afterEach(() => db.clear());
 afterAll(() => db.close());
 
+const { hasEventStarted, assertCanCancel } = require('../src/utils/bookingRules');
+
+const NOW = new Date('2026-12-12T12:00:00Z');
+const USER_ID = '64b000000000000000000001';
+const OTHER_ID = '64b000000000000000000002';
+
+const confirmedBooking = (overrides = {}) => ({
+  user: USER_ID,
+  status: 'confirmed',
+  ...overrides,
+});
+const upcomingEvent = { date: new Date('2026-12-20T12:00:00Z') };
+
+describe('hasEventStarted', () => {
+  it('is false for an event that starts later', () => {
+    expect(hasEventStarted(upcomingEvent, NOW)).toBe(false);
+  });
+
+  it('is true for an event that started earlier', () => {
+    expect(hasEventStarted({ date: new Date('2026-12-11T12:00:00Z') }, NOW)).toBe(true);
+  });
+
+  it('is true at the exact start time', () => {
+    expect(hasEventStarted({ date: NOW }, NOW)).toBe(true);
+  });
+});
+
+describe('assertCanCancel', () => {
+  it('passes for the owner of a confirmed booking before the event starts', () => {
+    expect(() => assertCanCancel(confirmedBooking(), upcomingEvent, USER_ID, NOW)).not.toThrow();
+  });
+
+  it('throws 403 when someone other than the owner asks', () => {
+    expect(() => assertCanCancel(confirmedBooking(), upcomingEvent, OTHER_ID, NOW)).toThrow(
+      expect.objectContaining({ status: 403 })
+    );
+  });
+
+  it('throws 409 when the booking is already cancelled', () => {
+    const booking = confirmedBooking({ status: 'cancelled' });
+    expect(() => assertCanCancel(booking, upcomingEvent, USER_ID, NOW)).toThrow(
+      expect.objectContaining({ status: 409 })
+    );
+  });
+
+  it('throws 409 when the event has already started', () => {
+    const started = { date: new Date('2026-12-11T12:00:00Z') };
+    expect(() => assertCanCancel(confirmedBooking(), started, USER_ID, NOW)).toThrow(
+      expect.objectContaining({ status: 409 })
+    );
+  });
+});
+
 // Saves a user and returns the user and a login token.
 async function createUser(email, role = 'user') {
   const user = await User.create({

@@ -1,3 +1,4 @@
+const { hasEventStarted } = require('./bookingRules');
 // How a booking looks to the client in "My bookings".
 // Kept apart from bookingService so the service only deals with the database.
 
@@ -19,7 +20,7 @@ function toEventSummary(event) {
   
   // A booking can be cancelled while it is confirmed and its event has not started.
   function canCancelBooking(booking, now = new Date()) {
-    return booking.status === 'confirmed' && Boolean(booking.event) && booking.event.date > now;
+    return booking.status === 'confirmed' && Boolean(booking.event) && !hasEventStarted(booking.event, now);
   }
   
   // One booking (with its event filled in) as it is sent to the client.
