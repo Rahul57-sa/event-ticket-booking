@@ -112,4 +112,15 @@ async function createEvent(data) {
     }
   }
 
-module.exports = { createEvent, cleanEventData };
+  // Returns every event that is still upcoming, soonest first.
+// Data comes from the "events" collection in MongoDB.
+async function getUpcomingEvents() {
+    // Two conditions: the stored status is "upcoming" AND the date has not passed.
+    // The date check is needed because nothing changes the status by itself as time passes.
+    const events = await Event.find({ status: 'upcoming', date: { $gt: new Date() } });
+  
+    // Sorting is done here in code (as chosen): nearest date first.
+    return events.sort((a, b) => a.date - b.date);
+  }
+  
+module.exports = { createEvent, cleanEventData, getUpcomingEvents };

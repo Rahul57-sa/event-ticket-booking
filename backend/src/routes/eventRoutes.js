@@ -7,5 +7,6 @@ const router = express.Router();
 // Runs in order: 1) is the token valid? 2) is the user an admin?
 // 3) only then create the event. Any failure stops the chain with an error.
 router.post('/', authenticate, requireAdmin, eventController.createEvent);
-
+// Any logged-in user (admin or not) may view the list.
+router.get('/', authenticate, eventController.listEvents);
 module.exports = router;

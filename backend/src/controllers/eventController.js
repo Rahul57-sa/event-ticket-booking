@@ -12,4 +12,16 @@ async function createEvent(req, res, next) {
   }
 }
 
-module.exports = { createEvent };
+// Handles GET /api/events
+// Data in:  nothing from the request body. The route has already checked the token.
+// Response: 200 and { events } (upcoming events, soonest first).
+async function listEvents(req, res, next) {
+    try {
+      const events = await eventService.getUpcomingEvents();
+      res.status(200).json({ events });
+    } catch (err) {
+      next(err);
+    }
+  }
+  
+  module.exports = { createEvent, listEvents };
