@@ -25,4 +25,16 @@ async function listMyBookings(req, res, next) {
   }
 }
 
-module.exports = { bookEvent, listMyBookings };
+// Handles POST /api/bookings/:id/cancel
+// Data in:  req.user.id (from the token) and req.params.id (which booking).
+// Response: 200 and { booking } with status "cancelled".
+async function cancelBooking(req, res, next) {
+  try {
+    const booking = await bookingService.cancelBooking(req.user.id, req.params.id);
+    res.status(200).json({ booking });
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { bookEvent, listMyBookings, cancelBooking };

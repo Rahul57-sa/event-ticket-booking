@@ -3,6 +3,7 @@ const { Booking } = require('../models/Booking');
 const AppError = require('../utils/AppError');
 const { assertValidId, assertWholeNumber, roundMoney } = require('../utils/validators');
 const { toBookingListItem } = require('../utils/bookingView');
+const { assertCanCancel } = require('../utils/bookingRules');
 
 // Takes the seats in ONE database step: it only matches an upcoming event that
 // still has enough seats, and subtracts them at the same moment. Two people can
@@ -80,4 +81,41 @@ async function getMyBookings(userId) {
   return bookings.map((booking) => toBookingListItem(booking, now));
 }
 
-module.exports = { bookEvent, getMyBookings };
+// Cancels one of the logged-in user's bookings and gives its tickets back.
+// Rules: only the user who made the booking, only before the event starts, and only once.
+// Data in:  userId from the token, bookingId from the URL.
+// Data out: the cancelled booking.
+async function cancelBooking(userId, bookingId, now = new Date()) {
+  assertValidId(bookingId, 'booking');
+
+  const booking = await Booking.findById(bookingId);
+  if (!booking) {
+    throw new AppError('Booking not found', 404);
+  }
+  const event = await Event.findById(booking.event);
+  if (!event) {
+    throw new AppError('Event not found', 404);
+  }
+  assertCanCancel(booking, event, userId, now);
+
+  // Flip the status only while it is still "confirmed", so two requests cannot both cancel.
+  const cancelled = await Booking.findOneAndUpdate(
+    { _id: booking._id, user: userId, status: 'confirmed' },
+    { status: 'cancelled' },
+    { returnDocument: 'after' }
+  );
+  if (!cancelled) {
+    throw new AppError('This booking is already cancelled', 409);
+  }
+
+  try {
+    await Event.updateOne({ _id: event._id }, { $inc: { seatsAvailable: booking.tickets } });
+  } catch (err) {
+    // The seats could not be returned, so the booking must stay confirmed.
+    await Booking.updateOne({ _id: booking._id }, { status: 'confirmed' });
+    throw err;
+  }
+  return cancelled;
+}
+
+module.exports = { bookEvent, getMyBookings, cancelBooking };
