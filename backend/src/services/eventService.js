@@ -1,10 +1,11 @@
-const { Event, CATEGORIES } = require('../models/Event');
+const { Event, CATEGORIES, NOT_DELETED } = require('../models/Event');
 const Counter = require('../models/Counter');
 const { buildEventCode } = require('../utils/eventCode');
 const AppError = require('../utils/AppError');
 
 const MAX_CODE_ATTEMPTS = 50;
 const CUSTOM_CODE_PATTERN = /^[A-Z0-9-]{1,20}$/;
+const OBJECT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
 
 // Text field that must be a non-empty string. Returns it trimmed.
 function requireText(value, field) {
@@ -24,12 +25,28 @@ function assertPrice(price) {
   }
   
   // Throws 400 unless the value is a whole number of at least `min`.
-  function assertSeats(seatsAvailable, min) {
-    if (!Number.isInteger(seatsAvailable) || seatsAvailable < min) {
-      throw new AppError(`seatsAvailable must be a whole number of ${min} or more`, 400);
+  function assertSeats(value, min, field = 'seatsAvailable') {
+    if (!Number.isSafeInteger(value) || value < min) {
+      throw new AppError(`${field} must be a whole number of ${min} or more`, 400);
     }
   }
-  
+
+  // Throws 400 unless the id looks like a MongoDB id.
+  function assertValidId(id) {
+    if (!OBJECT_ID_PATTERN.test(id)) {
+      throw new AppError('Invalid event id', 400);
+    }
+  }
+
+  // Returns the event with this id if it exists and is not deleted, otherwise throws 404.
+  async function findLiveEventOrFail(id) {
+    const event = await Event.findLiveById(id);
+    if (!event) {
+      throw new AppError('Event not found', 404);
+    }
+    return event;
+  }
+
   // Turns date text into a Date. Throws 400 if it is not a valid date or not in the future.
   function parseFutureDate(date) {
     const parsed = new Date(date);
@@ -94,7 +111,7 @@ async function generateEventCode(name, category) {
   for (let attempt = 0; attempt < MAX_CODE_ATTEMPTS; attempt += 1) {
     const number = await nextSequence('event');
     const code = buildEventCode(name, category, number);
-    if (!(await Event.exists({ eventCode: code, isDeleted: { $ne: true } }))) {
+    if (!(await Event.exists({ eventCode: code, ...NOT_DELETED }))) {
       return code;
     }
   }
@@ -107,7 +124,7 @@ async function resolveEventCode(customCode, name, category) {
     if (!customCode) {
       return generateEventCode(name, category);
     }
-    if (await Event.exists({ eventCode: customCode, isDeleted: { $ne: true } })) {
+    if (await Event.exists({ eventCode: customCode, ...NOT_DELETED })) {
       throw new AppError('Event code already exists', 409);
     }
     return customCode;
@@ -293,8 +310,6 @@ function buildRange(min, max) {
 // admin sent and returns the change to save (for example { price: 750 }), or
 // null when that field was not sent. If the value is bad it throws a 400 error.
 
-const OBJECT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
-
 // Price: a number of 0 or more.
 function changePrice(price) {
   if (price === undefined) {
@@ -342,7 +357,7 @@ async function changeEventCode(eventCode, eventId) {
   if (!CUSTOM_CODE_PATTERN.test(code)) {
     throw new AppError('eventCode may only use letters, digits and "-" (1 to 20 characters)', 400);
   }
-  if (await Event.exists({ eventCode: code, _id: { $ne: eventId }, isDeleted: { $ne: true } })) {
+  if (await Event.exists({ eventCode: code, _id: { $ne: eventId }, ...NOT_DELETED })) {
     throw new AppError('Event code already exists', 409);
   }
   return { eventCode: code };
@@ -353,14 +368,9 @@ async function changeEventCode(eventCode, eventId) {
 // Only the five fields above are read; anything else in the body is ignored.
 // All or nothing: if any field is bad, nothing is saved.
 async function updateEvent(id, body = {}) {
-  if (!OBJECT_ID_PATTERN.test(id)) {
-    throw new AppError('Invalid event id', 400);
-  }
+  assertValidId(id);
 
-  const event = await Event.findLiveById(id);
-  if (!event) {
-    throw new AppError('Event not found', 404);
-  }
+  const event = await findLiveEventOrFail(id);
   if (event.status === 'cancelled') {
     throw new AppError('Cancelled events cannot be updated', 409);
   }
@@ -403,24 +413,23 @@ async function updateEvent(id, body = {}) {
 }
 
 // ---- Delete -------------------------------------------------------------
+// If the admin typed an event code, it must match the event's own code.
+function assertCodeMatches(event, eventCode) {
+  if (eventCode === undefined) {
+    return;
+  }
+  const typed = typeof eventCode === 'string' ? eventCode.trim().toUpperCase() : '';
+  if (typed !== event.eventCode) {
+    throw new AppError('Event code does not match this event', 400);
+  }
+}
+
 // Soft delete: the event stays in the database but is hidden from every
 // endpoint. If the admin sends an eventCode it must match this event's code.
 async function deleteEvent(id, eventCode) {
-  if (!OBJECT_ID_PATTERN.test(id)) {
-    throw new AppError('Invalid event id', 400);
-  }
-
-  const event = await Event.findLiveById(id);
-  if (!event) {
-    throw new AppError('Event not found', 404);
-  }
-
-  if (eventCode !== undefined) {
-    const typed = typeof eventCode === 'string' ? eventCode.trim().toUpperCase() : '';
-    if (typed !== event.eventCode) {
-      throw new AppError('Event code does not match this event', 400);
-    }
-  }
+  assertValidId(id);
+  const event = await findLiveEventOrFail(id);
+  assertCodeMatches(event, eventCode);
 
   event.isDeleted = true;
   event.deletedAt = new Date();
@@ -432,15 +441,11 @@ async function deleteEvent(id, eventCode) {
 // seats from the request body. The increase happens in ONE database step, so
 // two admins (or a booking) at the same moment never overwrite each other.
 async function addSeats(id, seats) {
-  if (!OBJECT_ID_PATTERN.test(id)) {
-    throw new AppError('Invalid event id', 400);
-  }
-  if (!Number.isSafeInteger(seats) || seats < 1) {
-    throw new AppError('seats must be a whole number of 1 or more', 400);
-  }
+  assertValidId(id);
+  assertSeats(seats, 1, 'seats');
 
   const updated = await Event.findOneAndUpdate(
-    { _id: id, isDeleted: { $ne: true }, status: 'upcoming', date: { $gt: new Date() } },
+    { _id: id, ...NOT_DELETED, ...upcomingFilter() },
     { $inc: { seatsAvailable: seats } },
     { returnDocument: 'after' }
   );
@@ -449,10 +454,7 @@ async function addSeats(id, seats) {
   }
 
   // Nothing matched: either the event does not exist, or it is not upcoming.
-  const event = await Event.findLiveById(id);
-  if (!event) {
-    throw new AppError('Event not found', 404);
-  }
+  await findLiveEventOrFail(id);
   throw new AppError('Seats can only be added to upcoming events', 409);
 }
 
