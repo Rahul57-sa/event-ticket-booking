@@ -2,10 +2,10 @@ const { Event, CATEGORIES, NOT_DELETED } = require('../models/Event');
 const Counter = require('../models/Counter');
 const { buildEventCode } = require('../utils/eventCode');
 const AppError = require('../utils/AppError');
-
+const { assertValidId, assertWholeNumber } = require('../utils/validators');
 const MAX_CODE_ATTEMPTS = 50;
 const CUSTOM_CODE_PATTERN = /^[A-Z0-9-]{1,20}$/;
-const OBJECT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
+
 
 // Text field that must be a non-empty string. Returns it trimmed.
 function requireText(value, field) {
@@ -24,19 +24,6 @@ function assertPrice(price) {
     }
   }
   
-  // Throws 400 unless the value is a whole number of at least `min`.
-  function assertSeats(value, min, field = 'seatsAvailable') {
-    if (!Number.isSafeInteger(value) || value < min) {
-      throw new AppError(`${field} must be a whole number of ${min} or more`, 400);
-    }
-  }
-
-  // Throws 400 unless the id looks like a MongoDB id.
-  function assertValidId(id) {
-    if (!OBJECT_ID_PATTERN.test(id)) {
-      throw new AppError('Invalid event id', 400);
-    }
-  }
 
   // Returns the event with this id if it exists and is not deleted, otherwise throws 404.
   async function findLiveEventOrFail(id) {
@@ -73,7 +60,7 @@ function cleanEventData({ eventCode, name, venue, category, date, price, seatsAv
 
    const eventDate = parseFutureDate(date);
   assertPrice(price);
-  assertSeats(seatsAvailable, 1);
+  assertWholeNumber(seatsAvailable, 1, 'seatsAvailable');
 
   // An event code is optional. If sent, it must be well formed.
   let customCode;
@@ -324,7 +311,7 @@ function changeSeats(seatsAvailable) {
   if (seatsAvailable === undefined) {
     return null;
   }
-  assertSeats(seatsAvailable, 0);
+  assertWholeNumber(seatsAvailable, 0, 'seatsAvailable');
   return { seatsAvailable };
 }
 
@@ -442,7 +429,7 @@ async function deleteEvent(id, eventCode) {
 // two admins (or a booking) at the same moment never overwrite each other.
 async function addSeats(id, seats) {
   assertValidId(id);
-  assertSeats(seats, 1, 'seats');
+  assertWholeNumber(seats, 1, 'seats');
 
   const updated = await Event.findOneAndUpdate(
     { _id: id, ...NOT_DELETED, ...upcomingFilter() },

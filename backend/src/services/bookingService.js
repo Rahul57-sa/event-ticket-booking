@@ -1,8 +1,7 @@
 const { Event, NOT_DELETED } = require('../models/Event');
 const { Booking } = require('../models/Booking');
 const AppError = require('../utils/AppError');
-
-const OBJECT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
+const { assertValidId, assertWholeNumber, roundMoney } = require('../utils/validators');
 
 // Takes the seats in ONE database step: it only matches an upcoming event that
 // still has enough seats, and subtracts them at the same moment. Two people can
@@ -42,12 +41,8 @@ async function explainFailedBooking(eventId) {
 // Data in:  userId from the token, eventId from the URL, tickets from the body.
 // Data out: the saved booking (price and total are worked out here, never taken from the request).
 async function bookEvent(userId, eventId, tickets) {
-  if (!OBJECT_ID_PATTERN.test(eventId)) {
-    throw new AppError('Invalid event id', 400);
-  }
-  if (!Number.isSafeInteger(tickets) || tickets < 1) {
-    throw new AppError('tickets must be a whole number of 1 or more', 400);
-  }
+    assertValidId(eventId);
+    assertWholeNumber(tickets, 1, 'tickets');
 
   const event = await reserveSeats(eventId, tickets);
   if (!event) {
@@ -60,7 +55,7 @@ async function bookEvent(userId, eventId, tickets) {
       event: event._id,
       tickets,
       pricePerTicket: event.price,
-      totalPrice: Math.round(event.price * tickets * 100) / 100,
+      totalPrice: roundMoney(event.price * tickets),
     });
   } catch (err) {
     // The booking could not be saved, so give the reserved seats back.
