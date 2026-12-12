@@ -13,7 +13,7 @@ function authenticate(req, res, next) {
   }
 
   try {
-    const payload = jwt.verifyToken(token);
+    const payload = verifyToken(token);
     req.user = { id: payload.id, role: payload.role };
     next();
   } catch (err) {

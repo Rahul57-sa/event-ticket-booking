@@ -1,0 +1,11 @@
+const express = require('express');
+const eventController = require('../controllers/eventController');
+const { authenticate, requireAdmin } = require('../middleware/authMiddleware');
+
+const router = express.Router();
+
+// Runs in order: 1) is the token valid? 2) is the user an admin?
+// 3) only then create the event. Any failure stops the chain with an error.
+router.post('/', authenticate, requireAdmin, eventController.createEvent);
+
+module.exports = router;
