@@ -84,28 +84,32 @@ async function generateEventCode(name, category) {
   throw new AppError('Could not generate a unique event code', 500);
 }
 
+// Decides which code the new event gets: the admin's own code (after a
+// duplicate check) or a generated one.
+async function resolveEventCode(customCode, name, category) {
+    if (!customCode) {
+      return generateEventCode(name, category);
+    }
+    if (await Event.exists({ eventCode: customCode })) {
+      throw new AppError('Event code already exists', 409);
+    }
+    return customCode;
+  }
+
 // Validates the data and saves a new upcoming event.
 async function createEvent(data) {
-  const clean = cleanEventData(data);
-
-  let eventCode = clean.eventCode;
-  if (eventCode) {
-    if (await Event.exists({ eventCode })) {
-      throw new AppError('Event code already exists', 409);
+    const clean = cleanEventData(data);
+    const eventCode = await resolveEventCode(clean.eventCode, clean.name, clean.category);
+  
+    try {
+      return await Event.create({ ...clean, eventCode, status: 'upcoming' });
+    } catch (err) {
+      // Safety net for two requests saving the same code at the same instant.
+      if (err.code === 11000) {
+        throw new AppError('Event code already exists', 409);
+      }
+      throw err;
     }
-  } else {
-    eventCode = await generateEventCode(clean.name, clean.category);
   }
-
-  try {
-    return await Event.create({ ...clean, eventCode, status: 'upcoming' });
-  } catch (err) {
-    // Safety net for two requests saving the same code at the same instant.
-    if (err.code === 11000) {
-      throw new AppError('Event code already exists', 409);
-    }
-    throw err;
-  }
-}
 
 module.exports = { createEvent, cleanEventData };
