@@ -1,4 +1,5 @@
 const AppError = require('./AppError');
+const { isEventCompleted } = require('./eventStatus');
 
 // True when the event's start time is at or before `now`.
 function hasEventStarted(event, now = new Date()) {
@@ -14,8 +15,8 @@ function assertCanCancel(booking, event, userId, now = new Date()) {
   if (booking.status === 'cancelled') {
     throw new AppError('This booking is already cancelled', 409);
   }
-  if (hasEventStarted(event, now)) {
-    throw new AppError('This event has already started', 409);
+  if (isEventCompleted(event, now)) {
+    throw new AppError('This event is already completed', 409);
   }
 }
 

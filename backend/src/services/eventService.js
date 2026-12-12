@@ -5,6 +5,8 @@ const AppError = require('../utils/AppError');
 const { assertValidId, assertWholeNumber } = require('../utils/validators');
 const MAX_CODE_ATTEMPTS = 50;
 const CUSTOM_CODE_PATTERN = /^[A-Z0-9-]{1,20}$/;
+const { completePastEvents } = require('./eventStatusService');
+
 
 
 // Text field that must be a non-empty string. Returns it trimmed.
@@ -146,6 +148,7 @@ function upcomingFilter() {
   // Returns every event that is still upcoming, soonest first.
   // Data comes from the "events" collection in MongoDB.
   async function getUpcomingEvents() {
+    await completePastEvents();
     const events = await Event.findLive(upcomingFilter());
     return events.sort(byDateAscending);
   }
@@ -279,6 +282,7 @@ function buildRange(min, max) {
   // Data in:  req.query from the URL, e.g. { name: 'rock', maxPrice: '1000' }.
   // Every filter that was typed must match (AND). No filters returns all upcoming events.
   async function searchEvents(filters) {
+    await completePastEvents();
     const conditions = [
       filterByName(filters.name),
       filterByVenue(filters.venue),

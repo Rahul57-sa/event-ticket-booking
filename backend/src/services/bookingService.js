@@ -4,6 +4,7 @@ const AppError = require('../utils/AppError');
 const { assertValidId, assertWholeNumber, roundMoney } = require('../utils/validators');
 const { toBookingListItem } = require('../utils/bookingView');
 const { assertCanCancel } = require('../utils/bookingRules');
+const { completePastEvents } = require('./eventStatusService');
 
 // Takes the seats in ONE database step: it only matches an upcoming event that
 // still has enough seats, and subtracts them at the same moment. Two people can
@@ -45,6 +46,7 @@ async function explainFailedBooking(eventId) {
 async function bookEvent(userId, eventId, tickets) {
     assertValidId(eventId);
     assertWholeNumber(tickets, 1, 'tickets');
+    await completePastEvents();
 
   const event = await reserveSeats(eventId, tickets);
   if (!event) {
@@ -73,6 +75,7 @@ async function bookEvent(userId, eventId, tickets) {
 // "events" collection through the reference stored on each booking. Soft-deleted
 // events are still found, so old bookings never disappear.
 async function getMyBookings(userId) {
+  await completePastEvents();
   const bookings = await Booking.find({ user: userId })
     .sort({ bookedAt: -1, _id: -1 })
     .populate('event', 'eventCode name venue category date status');
@@ -87,6 +90,7 @@ async function getMyBookings(userId) {
 // Data out: the cancelled booking.
 async function cancelBooking(userId, bookingId, now = new Date()) {
   assertValidId(bookingId, 'booking');
+  await completePastEvents(now);
 
   const booking = await Booking.findById(bookingId);
   if (!booking) {
