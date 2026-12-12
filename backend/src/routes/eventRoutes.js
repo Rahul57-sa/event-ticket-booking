@@ -13,4 +13,6 @@ router.get('/', authenticate, eventController.listEvents);
 router.get('/search', authenticate, eventController.searchEvents);
 // Only an admin may update an event. The check order is: valid token, then admin.
 router.put('/:id', authenticate, requireAdmin, eventController.updateEvent);
+// Only an admin may delete an event.
+router.delete('/:id', authenticate, requireAdmin, eventController.deleteEvent);
 module.exports = router;

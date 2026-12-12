@@ -94,7 +94,7 @@ async function generateEventCode(name, category) {
   for (let attempt = 0; attempt < MAX_CODE_ATTEMPTS; attempt += 1) {
     const number = await nextSequence('event');
     const code = buildEventCode(name, category, number);
-    if (!(await Event.exists({ eventCode: code }))) {
+    if (!(await Event.exists({ eventCode: code, isDeleted: { $ne: true } }))) {
       return code;
     }
   }
@@ -107,7 +107,7 @@ async function resolveEventCode(customCode, name, category) {
     if (!customCode) {
       return generateEventCode(name, category);
     }
-    if (await Event.exists({ eventCode: customCode })) {
+    if (await Event.exists({ eventCode: customCode, isDeleted: { $ne: true } })) {
       throw new AppError('Event code already exists', 409);
     }
     return customCode;
@@ -142,7 +142,7 @@ function upcomingFilter() {
   // Returns every event that is still upcoming, soonest first.
   // Data comes from the "events" collection in MongoDB.
   async function getUpcomingEvents() {
-    const events = await Event.find(upcomingFilter());
+    const events = await Event.findLive(upcomingFilter());
     return events.sort(byDateAscending);
   }
   
@@ -283,7 +283,7 @@ function buildRange(min, max) {
       filterByPriceRange(filters.minPrice, filters.maxPrice),
     ].filter(Boolean);
   
-    const events = await Event.find({ $and: [upcomingFilter(), ...conditions] });
+    const events = await Event.findLive({ $and: [upcomingFilter(), ...conditions] });
     return events.sort(byDateAscending);
   }
   
@@ -342,7 +342,7 @@ async function changeEventCode(eventCode, eventId) {
   if (!CUSTOM_CODE_PATTERN.test(code)) {
     throw new AppError('eventCode may only use letters, digits and "-" (1 to 20 characters)', 400);
   }
-  if (await Event.exists({ eventCode: code, _id: { $ne: eventId } })) {
+  if (await Event.exists({ eventCode: code, _id: { $ne: eventId }, isDeleted: { $ne: true } })) {
     throw new AppError('Event code already exists', 409);
   }
   return { eventCode: code };
@@ -357,7 +357,7 @@ async function updateEvent(id, body = {}) {
     throw new AppError('Invalid event id', 400);
   }
 
-  const event = await Event.findById(id);
+  const event = await Event.findLiveById(id);
   if (!event) {
     throw new AppError('Event not found', 404);
   }
@@ -402,4 +402,36 @@ async function updateEvent(id, body = {}) {
   }
 }
 
-module.exports = { createEvent, cleanEventData, getUpcomingEvents, searchEvents, updateEvent };
+// ---- Delete -------------------------------------------------------------
+// Soft delete: the event stays in the database but is hidden from every
+// endpoint. If the admin sends an eventCode it must match this event's code.
+async function deleteEvent(id, eventCode) {
+  if (!OBJECT_ID_PATTERN.test(id)) {
+    throw new AppError('Invalid event id', 400);
+  }
+
+  const event = await Event.findLiveById(id);
+  if (!event) {
+    throw new AppError('Event not found', 404);
+  }
+
+  if (eventCode !== undefined) {
+    const typed = typeof eventCode === 'string' ? eventCode.trim().toUpperCase() : '';
+    if (typed !== event.eventCode) {
+      throw new AppError('Event code does not match this event', 400);
+    }
+  }
+
+  event.isDeleted = true;
+  event.deletedAt = new Date();
+  await event.save();
+}
+
+module.exports = {
+  createEvent,
+  cleanEventData,
+  getUpcomingEvents,
+  searchEvents,
+  updateEvent,
+  deleteEvent,
+};
