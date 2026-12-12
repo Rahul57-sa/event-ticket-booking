@@ -1,5 +1,6 @@
 const express = require('express');
 const eventController = require('../controllers/eventController');
+const bookingController = require('../controllers/bookingController');
 const { authenticate, requireAdmin } = require('../middleware/authMiddleware');
 
 const router = express.Router();
@@ -17,5 +18,7 @@ router.put('/:id', authenticate, requireAdmin, eventController.updateEvent);
 router.delete('/:id', authenticate, requireAdmin, eventController.deleteEvent);
 // Only an admin may add seats to an event.
 router.post('/:id/add-seats', authenticate, requireAdmin, eventController.addSeats);
+// Any logged-in user (admin or not) may book tickets.
+router.post('/:id/book', authenticate, bookingController.bookEvent);
 
 module.exports = router;

@@ -5,6 +5,7 @@ const db = require('./helpers/db');
 const User = require('../src/models/User');
 const { Event } = require('../src/models/Event');
 const { signToken } = require('../src/utils/token');
+const { Booking } = require('../src/models/Booking');
 
 beforeAll(async () => {
   await db.connect();
@@ -214,6 +215,26 @@ describe('DELETE /api/events/:id', () => {
   });
 
   describe('existing bookings', () => {
-    it.todo('leaves bookings of the deleted event unchanged (add with Feature 10)');
-  });
+    it('leaves bookings of the deleted event unchanged', async () => {
+      const event = await saveEvent();
+      const user = await User.create({
+        name: 'Test',
+        email: 'booker@example.com',
+        password: 'not-used-in-these-tests',
+      });
+      const booking = await Booking.create({
+        user: user._id,
+        event: event._id,
+        tickets: 2,
+        pricePerTicket: 500,
+        totalPrice: 1000,
+      });
+      await request(app)
+        .delete(`/api/events/${event._id}`)
+        .set(bearer(await tokenFor('admin')));
+      const stored = await Booking.findById(booking._id);
+      expect(stored.status).toBe('confirmed');
+      expect(stored.tickets).toBe(2);
+    });
+   });
 });

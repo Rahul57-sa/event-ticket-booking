@@ -1,0 +1,16 @@
+const bookingService = require('../services/bookingService');
+
+// Handles POST /api/events/:id/book
+// Data in:  req.user.id (from the token), req.params.id (which event) and
+//           req.body.tickets (how many tickets).
+// Response: 201 and { booking }. Errors go to errorHandler via next().
+async function bookEvent(req, res, next) {
+  try {
+    const booking = await bookingService.bookEvent(req.user.id, req.params.id, req.body?.tickets);
+    res.status(201).json({ booking });
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { bookEvent };

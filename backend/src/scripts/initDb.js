@@ -5,6 +5,7 @@ const mongoose = require('mongoose');
 require('../models/User');
 require('../models/Event');
 require('../models/Counter');
+require('../models/Booking');
 
 // Picks the database: the real one by default, the test one with "test".
 function pickUri(target) {
