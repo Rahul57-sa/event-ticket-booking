@@ -13,4 +13,16 @@ async function bookEvent(req, res, next) {
   }
 }
 
-module.exports = { bookEvent };
+// Handles GET /api/bookings/me
+// Data in:  req.user.id (from the token).
+// Response: 200 and { bookings }, newest first.
+async function listMyBookings(req, res, next) {
+  try {
+    const bookings = await bookingService.getMyBookings(req.user.id);
+    res.status(200).json({ bookings });
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { bookEvent, listMyBookings };
