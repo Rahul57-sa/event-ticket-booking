@@ -15,4 +15,7 @@ router.get('/search', authenticate, eventController.searchEvents);
 router.put('/:id', authenticate, requireAdmin, eventController.updateEvent);
 // Only an admin may delete an event.
 router.delete('/:id', authenticate, requireAdmin, eventController.deleteEvent);
+// Only an admin may add seats to an event.
+router.post('/:id/add-seats', authenticate, requireAdmin, eventController.addSeats);
+
 module.exports = router;

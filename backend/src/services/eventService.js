@@ -427,6 +427,35 @@ async function deleteEvent(id, eventCode) {
   await event.save();
 }
 
+// ---- Add seats ----------------------------------------------------------
+// Adds seats to an upcoming event. Data in: id from the URL and the number of
+// seats from the request body. The increase happens in ONE database step, so
+// two admins (or a booking) at the same moment never overwrite each other.
+async function addSeats(id, seats) {
+  if (!OBJECT_ID_PATTERN.test(id)) {
+    throw new AppError('Invalid event id', 400);
+  }
+  if (!Number.isSafeInteger(seats) || seats < 1) {
+    throw new AppError('seats must be a whole number of 1 or more', 400);
+  }
+
+  const updated = await Event.findOneAndUpdate(
+    { _id: id, isDeleted: { $ne: true }, status: 'upcoming', date: { $gt: new Date() } },
+    { $inc: { seatsAvailable: seats } },
+    { returnDocument: 'after' }
+  );
+  if (updated) {
+    return updated;
+  }
+
+  // Nothing matched: either the event does not exist, or it is not upcoming.
+  const event = await Event.findLiveById(id);
+  if (!event) {
+    throw new AppError('Event not found', 404);
+  }
+  throw new AppError('Seats can only be added to upcoming events', 409);
+}
+
 module.exports = {
   createEvent,
   cleanEventData,
@@ -434,4 +463,5 @@ module.exports = {
   searchEvents,
   updateEvent,
   deleteEvent,
+  addSeats,
 };

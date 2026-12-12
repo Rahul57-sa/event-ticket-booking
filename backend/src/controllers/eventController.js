@@ -58,4 +58,16 @@ async function updateEvent(req, res, next) {
   };
   
 
-module.exports = { createEvent, listEvents, searchEvents, updateEvent, deleteEvent };
+// Handles POST /api/events/:id/add-seats
+// Data in:  req.params.id (which event) and req.body.seats (how many to add).
+// Response: 200 and { event } with the new seatsAvailable.
+async function addSeats(req, res, next) {
+  try {
+    const event = await eventService.addSeats(req.params.id, req.body?.seats);
+    res.status(200).json({ event });
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { createEvent, listEvents, searchEvents, updateEvent, deleteEvent, addSeats };

@@ -29,25 +29,6 @@ const eventSchema = new mongoose.Schema(
   },
 
 );
-eventSchema.add({
-  isDeleted: { type: Boolean, default: false },
-  deletedAt: { type: Date, default: null },
-});
 
-// Event codes must be unique only among events that are not deleted.
-eventSchema.index(
-  { eventCode: 1 },
-  { unique: true, partialFilterExpression: { isDeleted: false } }
-);
-
-const NOT_DELETED = { isDeleted: { $ne: true } };
-
-eventSchema.statics.findLive = function (filter = {}) {
-  return this.find({ ...filter, ...NOT_DELETED });
-};
-
-eventSchema.statics.findLiveById = function (id) {
-  return this.findOne({ _id: id, ...NOT_DELETED });
-};
 
 module.exports = { Event: mongoose.model('Event', eventSchema), CATEGORIES, STATUSES };
