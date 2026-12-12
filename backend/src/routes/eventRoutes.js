@@ -9,4 +9,6 @@ const router = express.Router();
 router.post('/', authenticate, requireAdmin, eventController.createEvent);
 // Any logged-in user (admin or not) may view the list.
 router.get('/', authenticate, eventController.listEvents);
+// Registered before any "/:id" route, so "search" is not read as an id.
+router.get('/search', authenticate, eventController.searchEvents);
 module.exports = router;

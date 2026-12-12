@@ -23,5 +23,17 @@ async function listEvents(req, res, next) {
       next(err);
     }
   }
+
+// Handles GET /api/events/search
+// Data in:  req.query, the filters typed by the user (all optional).
+// Response: 200 and { events } (matching upcoming events, soonest first).
+async function searchEvents(req, res, next) {
+    try {
+      const events = await eventService.searchEvents(req.query);
+      res.status(200).json({ events });
+    } catch (err) {
+      next(err);
+    }
+  }
   
-  module.exports = { createEvent, listEvents };
+  module.exports = { createEvent, listEvents, searchEvents };

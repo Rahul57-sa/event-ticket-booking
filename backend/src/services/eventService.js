@@ -127,5 +127,143 @@ function upcomingFilter() {
   async function getUpcomingEvents() {
     const events = await Event.find(upcomingFilter());
     return events.sort(byDateAscending);
+  }// ---- Search -------------------------------------------------------------
+// Each filter below looks at ONE field the user may have typed. It returns a
+// MongoDB condition, or null when that field was not typed (so it is skipped).
+
+// Cleans one value from the URL (req.query). Returns undefined if it was not
+// sent or is blank, otherwise the trimmed text. Sending the same filter twice
+// (?name=a&name=b) makes Express give an array, which we reject.
+function cleanText(value, field) {
+    if (value === undefined) {
+      return undefined;
+    }
+    if (typeof value !== 'string') {
+      throw new AppError(`${field} must be sent only once, as text`, 400);
+    }
+    const trimmed = value.trim();
+    return trimmed === '' ? undefined : trimmed;
   }
-module.exports = { createEvent, cleanEventData, getUpcomingEvents };
+  
+  // Puts a backslash before characters that have a special meaning in a regular
+  // expression, so a search for "(" or ".*" is treated as plain text.
+  function escapeRegex(text) {
+    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+  
+  // Name filter: the event name contains the typed text (capital letters ignored).
+  function filterByName(name) {
+    const text = cleanText(name, 'name');
+    if (!text) {
+      return null;
+    }
+    return { name: { $regex: escapeRegex(text), $options: 'i' } };
+  }
+  
+  // Venue filter: the venue contains the typed text (capital letters ignored).
+  function filterByVenue(venue) {
+    const text = cleanText(venue, 'venue');
+    if (!text) {
+      return null;
+    }
+    return { venue: { $regex: escapeRegex(text), $options: 'i' } };
+  }
+  
+  // Category filter: must be exactly one of the allowed categories.
+  function filterByCategory(category) {
+    const text = cleanText(category, 'category');
+    if (!text) {
+      return null;
+    }
+    if (!CATEGORIES.includes(text)) {
+      throw new AppError(`category must be one of: ${CATEGORIES.join(', ')}`, 400);
+    }
+    return { category: text };
+  }
+  
+  // Turns typed date text into a Date. For an end date written as a plain day
+  // (2027-01-31) we move to the last moment of that day, so the whole day counts.
+  function parseSearchDate(value, field, isEndDate) {
+    const text = cleanText(value, field);
+    if (!text) {
+      return undefined;
+    }
+    const date = new Date(text);
+    if (Number.isNaN(date.getTime())) {
+      throw new AppError(`${field} must be a valid date, for example 2027-01-31`, 400);
+    }
+    if (isEndDate && /^\d{4}-\d{2}-\d{2}$/.test(text)) {
+      return new Date(date.getTime() + 24 * 60 * 60 * 1000 - 1);
+    }
+    return date;
+  }
+  
+  // Date range filter: uses dateFrom and/or dateTo (both days are included).
+  function filterByDateRange(dateFrom, dateTo) {
+    const from = parseSearchDate(dateFrom, 'dateFrom', false);
+    const to = parseSearchDate(dateTo, 'dateTo', true);
+    if (from === undefined && to === undefined) {
+      return null;
+    }
+    if (from !== undefined && to !== undefined && from > to) {
+      throw new AppError('dateFrom must not be later than dateTo', 400);
+    }
+    const range = {};
+    if (from !== undefined) {
+      range.$gte = from;
+    }
+    if (to !== undefined) {
+      range.$lte = to;
+    }
+    return { date: range };
+  }
+  
+  // Turns typed price text into a number of 0 or more.
+  function parseSearchPrice(value, field) {
+    const text = cleanText(value, field);
+    if (!text) {
+      return undefined;
+    }
+    if (!/^\d+(\.\d+)?$/.test(text)) {
+      throw new AppError(`${field} must be a number of 0 or more`, 400);
+    }
+    return Number(text);
+  }
+  
+  // Price range filter: uses minPrice and/or maxPrice (both ends are included).
+  function filterByPriceRange(minPrice, maxPrice) {
+    const min = parseSearchPrice(minPrice, 'minPrice');
+    const max = parseSearchPrice(maxPrice, 'maxPrice');
+    if (min === undefined && max === undefined) {
+      return null;
+    }
+    if (min !== undefined && max !== undefined && min > max) {
+      throw new AppError('minPrice must not be higher than maxPrice', 400);
+    }
+    const range = {};
+    if (min !== undefined) {
+      range.$gte = min;
+    }
+    if (max !== undefined) {
+      range.$lte = max;
+    }
+    return { price: range };
+  }
+  
+  // Searches upcoming events using whichever filters the user typed.
+  // Data in:  req.query from the URL, e.g. { name: 'rock', maxPrice: '1000' }.
+  // Every filter that was typed must match (AND). No filters returns all upcoming events.
+  async function searchEvents(filters) {
+    const conditions = [
+      filterByName(filters.name),
+      filterByVenue(filters.venue),
+      filterByCategory(filters.category),
+      filterByDateRange(filters.dateFrom, filters.dateTo),
+      filterByPriceRange(filters.minPrice, filters.maxPrice),
+    ].filter(Boolean);
+  
+    const events = await Event.find({ $and: [upcomingFilter(), ...conditions] });
+    return events.sort(byDateAscending);
+  }
+  
+  module.exports = { createEvent, cleanEventData, getUpcomingEvents, searchEvents };
