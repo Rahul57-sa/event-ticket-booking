@@ -11,4 +11,6 @@ router.post('/', authenticate, requireAdmin, eventController.createEvent);
 router.get('/', authenticate, eventController.listEvents);
 // Registered before any "/:id" route, so "search" is not read as an id.
 router.get('/search', authenticate, eventController.searchEvents);
+// Only an admin may update an event. The check order is: valid token, then admin.
+router.put('/:id', authenticate, requireAdmin, eventController.updateEvent);
 module.exports = router;

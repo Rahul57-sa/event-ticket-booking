@@ -36,4 +36,16 @@ async function searchEvents(req, res, next) {
     }
   }
   
-  module.exports = { createEvent, listEvents, searchEvents };
+// Handles PUT /api/events/:id
+// Data in:  req.params.id (which event) and req.body (the fields to change).
+// Response: 200 and { event } with the updated values.
+async function updateEvent(req, res, next) {
+    try {
+      const event = await eventService.updateEvent(req.params.id, req.body);
+      res.status(200).json({ event });
+    } catch (err) {
+      next(err);
+    }
+  }
+  
+  module.exports = { createEvent, listEvents, searchEvents, updateEvent };

@@ -267,4 +267,130 @@ function buildRange(min, max) {
     return events.sort(byDateAscending);
   }
   
-  module.exports = { createEvent, cleanEventData, getUpcomingEvents, searchEvents };
+// ---- Update -------------------------------------------------------------
+// An admin may change: price, seatsAvailable, date, status and eventCode.
+// Each function below handles ONE of those fields. It receives the value the
+// admin sent and returns the change to save (for example { price: 750 }), or
+// null when that field was not sent. If the value is bad it throws a 400 error.
+
+const OBJECT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
+
+// Price: a number of 0 or more.
+function changePrice(price) {
+  if (price === undefined) {
+    return null;
+  }
+  if (typeof price !== 'number' || !Number.isFinite(price) || price < 0) {
+    throw new AppError('price must be a number of 0 or more', 400);
+  }
+  return { price };
+}
+
+// Seats: a whole number of 0 or more (0 closes the event for booking).
+function changeSeats(seatsAvailable) {
+  if (seatsAvailable === undefined) {
+    return null;
+  }
+  if (!Number.isInteger(seatsAvailable) || seatsAvailable < 0) {
+    throw new AppError('seatsAvailable must be a whole number of 0 or more', 400);
+  }
+  return { seatsAvailable };
+}
+
+// Date: a valid date and time that is still in the future.
+function changeDate(date) {
+  if (date === undefined) {
+    return null;
+  }
+  const newDate = new Date(date);
+  if (typeof date !== 'string' || Number.isNaN(newDate.getTime())) {
+    throw new AppError('date must be a valid date and time', 400);
+  }
+  if (newDate <= new Date()) {
+    throw new AppError('date must be in the future', 400);
+  }
+  return { date: newDate };
+}
+
+// Status: the only change allowed is upcoming -> cancelled.
+function changeStatus(status) {
+  if (status === undefined) {
+    return null;
+  }
+  if (status !== 'cancelled') {
+    throw new AppError('status can only be changed to "cancelled"', 400);
+  }
+  return { status };
+}
+
+// Event code: well formed, and not used by a DIFFERENT event. An event may
+// send its own current code, so the event being updated is left out of the check.
+async function changeEventCode(eventCode, eventId) {
+  if (eventCode === undefined) {
+    return null;
+  }
+  const code = typeof eventCode === 'string' ? eventCode.trim().toUpperCase() : '';
+  if (!CUSTOM_CODE_PATTERN.test(code)) {
+    throw new AppError('eventCode may only use letters, digits and "-" (1 to 20 characters)', 400);
+  }
+  if (await Event.exists({ eventCode: code, _id: { $ne: eventId } })) {
+    throw new AppError('Event code already exists', 409);
+  }
+  return { eventCode: code };
+}
+
+// Updates the fields the admin sent and returns the updated event.
+// Data in:  id from the URL (/api/events/:id) and body from the request.
+// Only the five fields above are read; anything else in the body is ignored.
+// All or nothing: if any field is bad, nothing is saved.
+async function updateEvent(id, body = {}) {
+  if (!OBJECT_ID_PATTERN.test(id)) {
+    throw new AppError('Invalid event id', 400);
+  }
+
+  const event = await Event.findById(id);
+  if (!event) {
+    throw new AppError('Event not found', 404);
+  }
+  if (event.status === 'cancelled') {
+    throw new AppError('Cancelled events cannot be updated', 409);
+  }
+  if (event.date <= new Date()) {
+    throw new AppError('Events that have already started cannot be updated', 409);
+  }
+
+  // Checks that need no database run first, so bad input never costs a query.
+  const changes = {
+    ...changePrice(body.price),
+    ...changeSeats(body.seatsAvailable),
+    ...changeDate(body.date),
+    ...changeStatus(body.status),
+  };
+  Object.assign(changes, await changeEventCode(body.eventCode, event._id));
+
+  if (Object.keys(changes).length === 0) {
+    throw new AppError(
+      'Nothing to update: send at least one of price, seatsAvailable, date, status or eventCode',
+      400
+    );
+  }
+
+  try {
+    const updated = await Event.findByIdAndUpdate(id, changes, {
+      returnDocument: 'after',
+      runValidators: true,
+    });
+    if (!updated) {
+      throw new AppError('Event not found', 404);
+    }
+    return updated;
+  } catch (err) {
+    // Safety net for two admins using the same code at the same instant.
+    if (err.code === 11000) {
+      throw new AppError('Event code already exists', 409);
+    }
+    throw err;
+  }
+}
+
+module.exports = { createEvent, cleanEventData, getUpcomingEvents, searchEvents, updateEvent };
