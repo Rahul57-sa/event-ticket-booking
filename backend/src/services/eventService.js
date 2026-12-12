@@ -14,6 +14,35 @@ function requireText(value, field) {
   return value.trim();
 }
 
+// ---- Shared checks (used when creating AND when updating) ---------------
+
+// Throws 400 unless the value is a number of 0 or more.
+function assertPrice(price) {
+    if (typeof price !== 'number' || !Number.isFinite(price) || price < 0) {
+      throw new AppError('price must be a number of 0 or more', 400);
+    }
+  }
+  
+  // Throws 400 unless the value is a whole number of at least `min`.
+  function assertSeats(seatsAvailable, min) {
+    if (!Number.isInteger(seatsAvailable) || seatsAvailable < min) {
+      throw new AppError(`seatsAvailable must be a whole number of ${min} or more`, 400);
+    }
+  }
+  
+  // Turns date text into a Date. Throws 400 if it is not a valid date or not in the future.
+  function parseFutureDate(date) {
+    const parsed = new Date(date);
+    if (typeof date !== 'string' || Number.isNaN(parsed.getTime())) {
+      throw new AppError('date must be a valid date and time', 400);
+    }
+    if (parsed <= new Date()) {
+      throw new AppError('date must be in the future', 400);
+    }
+    return parsed;
+  }
+
+
 // Checks the raw request body and returns clean data ready to save.
 // Only the listed fields are picked, so extras like "status" or "id" are ignored.
 function cleanEventData({ eventCode, name, venue, category, date, price, seatsAvailable }) {
@@ -25,21 +54,9 @@ function cleanEventData({ eventCode, name, venue, category, date, price, seatsAv
     throw new AppError(`category must be one of: ${CATEGORIES.join(', ')}`, 400);
   }
 
-  const eventDate = new Date(date);
-  if (typeof date !== 'string' || Number.isNaN(eventDate.getTime())) {
-    throw new AppError('date must be a valid date and time', 400);
-  }
-  if (eventDate <= new Date()) {
-    throw new AppError('date must be in the future', 400);
-  }
-
-  if (typeof price !== 'number' || !Number.isFinite(price) || price < 0) {
-    throw new AppError('price must be a number of 0 or more', 400);
-  }
-
-  if (!Number.isInteger(seatsAvailable) || seatsAvailable < 1) {
-    throw new AppError('seatsAvailable must be a whole number of 1 or more', 400);
-  }
+   const eventDate = parseFutureDate(date);
+  assertPrice(price);
+  assertSeats(seatsAvailable, 1);
 
   // An event code is optional. If sent, it must be well formed.
   let customCode;
@@ -127,7 +144,10 @@ function upcomingFilter() {
   async function getUpcomingEvents() {
     const events = await Event.find(upcomingFilter());
     return events.sort(byDateAscending);
-  }// ---- Search -------------------------------------------------------------
+  }
+  
+  
+// ---- Search -------------------------------------------------------------
 // Each filter below looks at ONE field the user may have typed. It returns a
 // MongoDB condition, or null when that field was not typed (so it is skipped).
 
@@ -280,9 +300,7 @@ function changePrice(price) {
   if (price === undefined) {
     return null;
   }
-  if (typeof price !== 'number' || !Number.isFinite(price) || price < 0) {
-    throw new AppError('price must be a number of 0 or more', 400);
-  }
+  assertPrice(price);
   return { price };
 }
 
@@ -291,9 +309,7 @@ function changeSeats(seatsAvailable) {
   if (seatsAvailable === undefined) {
     return null;
   }
-  if (!Number.isInteger(seatsAvailable) || seatsAvailable < 0) {
-    throw new AppError('seatsAvailable must be a whole number of 0 or more', 400);
-  }
+  assertSeats(seatsAvailable, 0);
   return { seatsAvailable };
 }
 
@@ -302,14 +318,7 @@ function changeDate(date) {
   if (date === undefined) {
     return null;
   }
-  const newDate = new Date(date);
-  if (typeof date !== 'string' || Number.isNaN(newDate.getTime())) {
-    throw new AppError('date must be a valid date and time', 400);
-  }
-  if (newDate <= new Date()) {
-    throw new AppError('date must be in the future', 400);
-  }
-  return { date: newDate };
+  return { date: parseFutureDate(date) };
 }
 
 // Status: the only change allowed is upcoming -> cancelled.
