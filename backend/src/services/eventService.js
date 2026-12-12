@@ -151,22 +151,24 @@ function cleanText(value, field) {
     return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
   
-  // Name filter: the event name contains the typed text (capital letters ignored).
-  function filterByName(name) {
-    const text = cleanText(name, 'name');
+  // Shared by the name and venue filters: the field contains the typed text
+// (capital letters ignored). Returns null when nothing was typed.
+function containsText(field, value) {
+    const text = cleanText(value, field);
     if (!text) {
       return null;
     }
-    return { name: { $regex: escapeRegex(text), $options: 'i' } };
+    return { [field]: { $regex: escapeRegex(text), $options: 'i' } };
   }
   
-  // Venue filter: the venue contains the typed text (capital letters ignored).
+  // Name filter: the event name contains the typed text.
+  function filterByName(name) {
+    return containsText('name', name);
+  }
+  
+  // Venue filter: the venue contains the typed text.
   function filterByVenue(venue) {
-    const text = cleanText(venue, 'venue');
-    if (!text) {
-      return null;
-    }
-    return { venue: { $regex: escapeRegex(text), $options: 'i' } };
+    return containsText('venue', venue);
   }
   
   // Category filter: must be exactly one of the allowed categories.
@@ -198,6 +200,19 @@ function cleanText(value, field) {
     return date;
   }
   
+  // Builds a MongoDB range using only the ends that were typed:
+// { $gte: min, $lte: max }. Shared by the date and price filters.
+function buildRange(min, max) {
+    const range = {};
+    if (min !== undefined) {
+      range.$gte = min;
+    }
+    if (max !== undefined) {
+      range.$lte = max;
+    }
+    return range;
+  }
+
   // Date range filter: uses dateFrom and/or dateTo (both days are included).
   function filterByDateRange(dateFrom, dateTo) {
     const from = parseSearchDate(dateFrom, 'dateFrom', false);
@@ -208,15 +223,8 @@ function cleanText(value, field) {
     if (from !== undefined && to !== undefined && from > to) {
       throw new AppError('dateFrom must not be later than dateTo', 400);
     }
-    const range = {};
-    if (from !== undefined) {
-      range.$gte = from;
+      return { date: buildRange(from, to) };
     }
-    if (to !== undefined) {
-      range.$lte = to;
-    }
-    return { date: range };
-  }
   
   // Turns typed price text into a number of 0 or more.
   function parseSearchPrice(value, field) {
@@ -240,14 +248,7 @@ function cleanText(value, field) {
     if (min !== undefined && max !== undefined && min > max) {
       throw new AppError('minPrice must not be higher than maxPrice', 400);
     }
-    const range = {};
-    if (min !== undefined) {
-      range.$gte = min;
-    }
-    if (max !== undefined) {
-      range.$lte = max;
-    }
-    return { price: range };
+    return { price: buildRange(min, max) };
   }
   
   // Searches upcoming events using whichever filters the user typed.
