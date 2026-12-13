@@ -106,7 +106,7 @@ The backend follows a layered design: **routes → controllers → services → 
 ### 1. Clone
 
 ```bash
-git clone 'https://github.com/Rahul57-sa/event-ticket-booking/edit/main'
+git clone 'https://github.com/Rahul57-sa/event-ticket-booking/'
 cd event-ticket-booking
 ```
 
