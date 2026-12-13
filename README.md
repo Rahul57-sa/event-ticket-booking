@@ -51,19 +51,19 @@ A full-stack MERN application where users browse events, book tickets, and manag
 
 | Login | Register |
 |---|---|
-| ![Login](docs/screenshots/login.png) | ![Register](docs/screenshots/register.png) |
+| ![Login](https://github.com/Rahul57-sa/event-ticket-booking/blob/main/frontend/src/assets/login.png) | ![Register](https://github.com/Rahul57-sa/event-ticket-booking/blob/main/frontend/src/assets/register.png) |
 
 | Home: events and search | Booking tickets |
 |---|---|
-| ![Home](docs/screenshots/home.png) | ![Book](docs/screenshots/book.png) |
+| ![Home](https://github.com/Rahul57-sa/event-ticket-booking/blob/main/frontend/src/assets/home&search_page.jpeg) | ![Book](https://github.com/Rahul57-sa/event-ticket-booking/blob/main/frontend/src/assets/ticketBooking.png) |
 
 | My Bookings | Admin panel |
 |---|---|
-| ![My bookings](docs/screenshots/my-bookings.png) | ![Admin](docs/screenshots/admin.png) |
+| ![My bookings](https://github.com/Rahul57-sa/event-ticket-booking/blob/main/frontend/src/assets/myBooking.png) | ![Admin](https://github.com/Rahul57-sa/event-ticket-booking/blob/main/frontend/src/assets/admin_panal.jpeg) |
 
 | History | Mobile view |
 |---|---|
-| ![History](docs/screenshots/history.png) | ![Mobile](docs/screenshots/mobile.png) |
+| ![History](https://github.com/Rahul57-sa/event-ticket-booking/blob/main/frontend/src/assets/history.jpeg) | ![Mobile](https://github.com/Rahul57-sa/event-ticket-booking/blob/main/frontend/src/assets/mobile_view.jpeg) |
 
 ---
 
