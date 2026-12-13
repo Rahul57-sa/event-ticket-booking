@@ -93,16 +93,19 @@ describe('GET /api/events/search', () => {
       expect(names(res)).toEqual(['In 1 day', 'In 3 days', 'In 5 days']);
     });
 
-    it('never returns past, cancelled or completed events', async () => {
+    it('returns upcoming, cancelled and completed events, but never deleted ones', async () => {
       const token = await tokenFor('user');
       await saveEvent({ name: 'Old Show', date: daysFromNow(-1) });
       await saveEvent({ name: 'Cancelled Show', status: 'cancelled' });
       await saveEvent({ name: 'Finished Show', status: 'completed' });
       await saveEvent({ name: 'Live Show' });
+      await saveEvent({ name: 'Deleted Show', isDeleted: true, deletedAt: new Date() });
 
       const res = await searchEvents(token);
 
-      expect(names(res)).toEqual(['Live Show']);
+      expect(names(res).sort()).toEqual(
+        ['Cancelled Show', 'Finished Show', 'Live Show', 'Old Show'].sort()
+      );
     });
   });
 

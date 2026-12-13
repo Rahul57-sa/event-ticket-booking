@@ -1,9 +1,38 @@
-import React from 'react'
+import { Routes, Route, Navigate } from 'react-router-dom';
+import LoginPage from './pages/LoginPage';
+import RegisterPage from './pages/RegisterPage';
+import HomePage from './pages/HomePage';
+import AdminPage from './pages/AdminPage';
+import HistoryPage from './pages/HistoryPage';
+import MyBookingsPage from './pages/myBookingPage';
+import NavBar from './components/NavBar';
+import { TOKEN_KEY } from './api/client';
+import { getRole } from './api/session';
+
+function ProtectedRoute({ adminOnly = false, children }) {
+  if (!localStorage.getItem(TOKEN_KEY)) {
+    return <Navigate to="/login" replace />;
+  }
+  if (adminOnly && getRole() !== 'admin') {
+    return <Navigate to="/" replace />;
+  }
+  return (
+    <>
+      <NavBar />
+      {children}
+    </>
+  );
+}
 
 export default function App() {
   return (
-    <main className="min-h-screen flex items-center justify-center bg-slate-100">
-      <h1 className="text-3xl font-bold text-slate-800">Event Ticket Booking</h1>
-    </main>
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route path="/" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
+      <Route path="/history" element={<ProtectedRoute><HistoryPage /></ProtectedRoute>} />
+      <Route path="/my-bookings" element={<ProtectedRoute><MyBookingsPage /></ProtectedRoute>} />
+      <Route path="/admin" element={<ProtectedRoute adminOnly><AdminPage /></ProtectedRoute>} />
+    </Routes>
   );
 }

@@ -235,14 +235,14 @@ describe('PUT /api/events/:id', () => {
       await expectUnchanged(saved, ['status']);
     });
 
-    it('removes a cancelled event from the upcoming list', async () => {
+    it('keeps a cancelled event in the list, marked cancelled', async () => {
       const saved = await saveEvent();
       const token = await tokenFor('admin');
 
       await putEvent(token, saved._id, { status: 'cancelled' });
       const list = await request(app).get('/api/events').set('Authorization', `Bearer ${token}`);
 
-      expect(list.body.events).toEqual([]);
+      expect(list.body.events.map((e) => e.status)).toEqual(['cancelled']);
     });
 
     it.each(['completed', 'upcoming', 'banana', ''])(
@@ -323,7 +323,7 @@ describe('PUT /api/events/:id', () => {
       expect(res.status).toBe(409);
     });
 
-    it('allows sending the event\'s own current code', async () => {
+    it("allows sending the event's own current code", async () => {
       const saved = await saveEvent();
       const token = await tokenFor('admin');
 

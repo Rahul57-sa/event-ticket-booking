@@ -122,4 +122,24 @@ async function cancelBooking(userId, bookingId, now = new Date()) {
   return cancelled;
 }
 
-module.exports = { bookEvent, getMyBookings, cancelBooking };
+// Admin only: every booking from every user, newest first.
+async function getAllBookings() {
+  const bookings = await Booking.find()
+    .populate('user', 'name')
+    .populate('event', 'eventCode name')
+    .sort({ bookedAt: -1, _id: -1 });
+
+  return bookings.map((booking) => ({
+    id: booking._id,
+    userName: booking.user ? booking.user.name : 'Unknown user',
+    tickets: booking.tickets,
+    totalPrice: booking.totalPrice,
+    bookedAt: booking.bookedAt,
+    status: booking.status,
+    event: booking.event
+      ? { eventCode: booking.event.eventCode, name: booking.event.name }
+      : { eventCode: '', name: 'Deleted event' },
+  }));
+}
+
+module.exports = { bookEvent, getMyBookings, cancelBooking, getAllBookings };

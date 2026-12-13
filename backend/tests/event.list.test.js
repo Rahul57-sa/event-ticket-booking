@@ -111,34 +111,42 @@ describe('GET /api/events', () => {
       expect(res.body.events).toEqual([]);
     });
 
-    it('leaves out an event whose date has already passed', async () => {
+    it('shows a past event as completed, not upcoming', async () => {
       const token = await tokenFor('user');
       await saveEvent({ name: 'Old Show', date: daysFromNow(-1) });
       await saveEvent({ name: 'New Show' });
 
       const res = await getEvents(token);
 
-      expect(res.body.events.map((e) => e.name)).toEqual(['New Show']);
+      const old = res.body.events.find((e) => e.name === 'Old Show');
+      expect(old.status).toBe('completed');
+      expect(res.body.events).toHaveLength(2);
     });
 
-    it('leaves out a cancelled event even if its date is in the future', async () => {
+    it('shows a cancelled event with status cancelled', async () => {
       const token = await tokenFor('user');
       await saveEvent({ name: 'Cancelled Show', status: 'cancelled' });
       await saveEvent({ name: 'Live Show' });
 
       const res = await getEvents(token);
 
-      expect(res.body.events.map((e) => e.name)).toEqual(['Live Show']);
+      expect(res.body.events.map((e) => [e.name, e.status])).toEqual([
+        ['Live Show', 'upcoming'],
+        ['Cancelled Show', 'cancelled'],
+      ]);
     });
 
-    it('leaves out a completed event even if its date is in the future', async () => {
+    it('shows a completed event with status completed', async () => {
       const token = await tokenFor('user');
       await saveEvent({ name: 'Finished Show', status: 'completed' });
       await saveEvent({ name: 'Live Show' });
 
       const res = await getEvents(token);
 
-      expect(res.body.events.map((e) => e.name)).toEqual(['Live Show']);
+      expect(res.body.events.map((e) => [e.name, e.status])).toEqual([
+        ['Finished Show', 'completed'],
+        ['Live Show', 'upcoming'],
+      ]);
     });
 
     it('still lists a sold-out event, showing 0 seats', async () => {

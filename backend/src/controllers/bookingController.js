@@ -37,4 +37,14 @@ async function cancelBooking(req, res, next) {
   }
 }
 
-module.exports = { bookEvent, listMyBookings, cancelBooking };
+// Handles GET /api/bookings (admin only)
+async function listAllBookings(req, res, next) {
+  try {
+    const bookings = await bookingService.getAllBookings();
+    res.status(200).json({ bookings });
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { bookEvent, listMyBookings, cancelBooking, listAllBookings };

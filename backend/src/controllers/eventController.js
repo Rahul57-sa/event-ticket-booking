@@ -1,4 +1,5 @@
 const eventService = require('../services/eventService');
+const historyService = require('../services/historyService');
 
 // Handles POST /api/events
 // Data in:  req.body (the event details sent as JSON by the admin).
@@ -6,6 +7,7 @@ const eventService = require('../services/eventService');
 async function createEvent(req, res, next) {
   try {
     const event = await eventService.createEvent(req.body);
+    await historyService.recordAdminChange(req.user.id, `Created event ${event.eventCode}`);
     res.status(201).json({ event });
   } catch (err) {
     next(err);
@@ -42,6 +44,12 @@ async function searchEvents(req, res, next) {
 async function updateEvent(req, res, next) {
     try {
       const event = await eventService.updateEvent(req.params.id, req.body);
+      const message = req.body.price !== undefined
+      ? `Changed price of ${event.eventCode} to ${event.price}`
+      : req.body.status === 'cancelled'
+        ? `Cancelled event ${event.eventCode}`
+        : `Updated event ${event.eventCode}`;
+    await historyService.recordAdminChange(req.user.id, message);
       res.status(200).json({ event });
     } catch (err) {
       next(err);
@@ -51,6 +59,7 @@ async function updateEvent(req, res, next) {
   const deleteEvent = async (req, res, next) => {
     try {
       await eventService.deleteEvent(req.params.id, req.body?.eventCode);
+      await historyService.recordAdminChange(req.user.id, `Deleted event ${req.params.id}`);
       res.status(200).json({ message: 'Event deleted successfully' });
     } catch (err) {
       next(err);
@@ -64,6 +73,7 @@ async function updateEvent(req, res, next) {
 async function addSeats(req, res, next) {
   try {
     const event = await eventService.addSeats(req.params.id, req.body?.seats);
+    await historyService.recordAdminChange(req.user.id, `Added ${req.body.seats} seats to ${event.eventCode}`);
     res.status(200).json({ event });
   } catch (err) {
     next(err);
