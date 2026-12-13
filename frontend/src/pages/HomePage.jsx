@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import api from '../api/client';
+import { getName } from '../api/session';
 import EventCard from '../components/EventCard';
 import SearchBar from '../components/SearchBar';
 
 export default function HomePage() {
+  const name = getName();
   const [events, setEvents] = useState([]);
   const [filters, setFilters] = useState({});
   const [loading, setLoading] = useState(true);
@@ -33,7 +35,9 @@ export default function HomePage() {
 
   return (
     <main className="min-h-screen bg-slate-100 p-6 space-y-6">
-      <h1 className="text-3xl font-bold text-slate-800">Upcoming events</h1>
+      <h1 className="text-3xl font-bold text-slate-800">
+        {name ? `Welcome, ${name}` : 'Welcome'}
+      </h1>
 
       <SearchBar onSearch={setFilters} />
 

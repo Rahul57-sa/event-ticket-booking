@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api, { TOKEN_KEY } from '../api/client';
+import { saveUserName } from '../api/session';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -14,6 +15,7 @@ export default function LoginPage() {
     try {
       const { data } = await api.post('/auth/login', { email, password });
       localStorage.setItem(TOKEN_KEY, data.token);
+      saveUserName(data.user?.name);
       navigate('/');
     } catch (err) {
       setError(err.response?.data?.message || 'Could not log in. Try again.');

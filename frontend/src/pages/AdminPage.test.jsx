@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -165,5 +165,16 @@ describe('Admin page: cancel and delete an event', () => {
 
     expect(api.delete).toHaveBeenCalledWith('/events/ev1');
     expect(await screen.findByText('Event deleted')).toBeInTheDocument();
+  });
+
+  describe('Admin page: greeting', () => {
+    afterEach(() => localStorage.clear());
+  
+    it('greets the admin by name', async () => {
+      localStorage.setItem('ticketUserName', 'Ann');
+      renderPage();
+  
+      expect(await screen.findByText('Hi, Ann (Admin)')).toBeInTheDocument();
+    });
   });
 });

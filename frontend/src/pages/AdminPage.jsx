@@ -5,6 +5,7 @@ const EMPTY_FORM = { name: '', venue: '', category: 'concert', dateTime: '', pri
 const inputClass = 'mt-1 w-full rounded border border-slate-300 px-3 py-2 bg-white';
 const buttonClass = 'rounded bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700';
 const sectionClass = 'bg-white rounded-xl shadow p-5 space-y-4';
+import { getName } from '../api/session';
 
 function errorText(err) {
   return err.response?.data?.message || 'Something went wrong. Try again.';
@@ -144,6 +145,7 @@ function AdminEventRow({ event, onDone, onError }) {
 }
 
 export default function AdminPage() {
+  const name = getName();
   const [events, setEvents] = useState([]);
   const [form, setForm] = useState(EMPTY_FORM);
   const [message, setMessage] = useState('');
@@ -197,8 +199,9 @@ export default function AdminPage() {
 
   return (
     <main className="min-h-screen bg-slate-100 p-6 space-y-8">
-      <h1 className="text-3xl font-bold text-slate-800">Admin</h1>
-
+      <h1 className="text-3xl font-bold text-slate-800">
+        {name ? `Hi, ${name} (Admin)` : 'Admin'}
+      </h1>
       {message && (
         <p role="status" className="rounded border border-green-500 bg-green-50 p-3 text-green-700">{message}</p>
       )}

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -142,6 +142,7 @@ describe('Home page: search and filter boxes at the top', () => {
     });
   });
 
+
   it('does not send empty boxes to the server', async () => {
     api.get.mockResolvedValue({ data: { events: [] } });
     renderHome();
@@ -151,6 +152,18 @@ describe('Home page: search and filter boxes at the top', () => {
     await waitFor(() => {
       const lastParams = api.get.mock.calls.at(-1)[1].params;
       expect(lastParams).not.toHaveProperty('name');
+    });
+  });
+  describe('Home page: greeting', () => {
+    afterEach(() => localStorage.clear());
+  
+    it('greets the user by name instead of the Upcoming events heading', async () => {
+      localStorage.setItem('ticketUserName', 'Ann');
+      api.get.mockResolvedValue({ data: { events: [] } });
+      renderHome();
+  
+      expect(await screen.findByText('Welcome, Ann')).toBeInTheDocument();
+      expect(screen.queryByText('Upcoming events')).not.toBeInTheDocument();
     });
   });
 });

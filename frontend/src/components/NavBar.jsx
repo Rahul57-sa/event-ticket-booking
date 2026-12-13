@@ -1,13 +1,12 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { TOKEN_KEY } from '../api/client';
-import { getRole } from '../api/session';
+import { clearSession, getRole } from '../api/session';
 
 export default function NavBar() {
   const navigate = useNavigate();
   const role = getRole();
 
   function logout() {
-    localStorage.removeItem(TOKEN_KEY);
+    clearSession();
     navigate('/login', { replace: true });
   }
 
@@ -24,7 +23,7 @@ export default function NavBar() {
       <button
         type="button"
         onClick={logout}
-        className="rounded bg-black border text-white px-3 py-2 font-semibold hover:bg-gray-400 cursor-pointer"
+        className="rounded bg-red-600 px-3 py-2 font-semibold text-white hover:bg-red-700"
       >
         Logout
       </button>
