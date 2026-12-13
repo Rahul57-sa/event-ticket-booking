@@ -16,7 +16,6 @@ function renderAt(path = '/register') {
       <Routes>
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/login" element={<h1>Login page</h1>} />
-        <Route path="/" element={<h1>Home page</h1>} />
       </Routes>
     </MemoryRouter>
   );
@@ -36,10 +35,8 @@ describe('Register page', () => {
     expect(screen.getByLabelText(/password/i)).toBeInTheDocument();
   });
 
-  it('registers, logs in automatically and opens the home page', async () => {
-    api.post
-      .mockResolvedValueOnce({ data: { user: { name: 'Ann' } } })
-      .mockResolvedValueOnce({ data: { token: 'abc.def.ghi', user: { role: 'user' } } });
+  it('registers and opens the login page, without logging in', async () => {
+    api.post.mockResolvedValue({ data: { user: { name: 'Ann' } } });
     renderAt();
 
     await userEvent.type(screen.getByLabelText(/name/i), 'Ann');
@@ -47,17 +44,13 @@ describe('Register page', () => {
     await userEvent.type(screen.getByLabelText(/password/i), 'Secret123');
     await userEvent.click(screen.getByRole('button', { name: /register|sign up/i }));
 
-    expect(api.post).toHaveBeenNthCalledWith(1, '/auth/register', {
+    expect(api.post).toHaveBeenCalledWith('/auth/register', {
       name: 'Ann',
       email: 'ann@example.com',
       password: 'Secret123',
     });
-    expect(api.post).toHaveBeenNthCalledWith(2, '/auth/login', {
-      email: 'ann@example.com',
-      password: 'Secret123',
-    });
-    expect(await screen.findByText('Home page')).toBeInTheDocument();
-    expect(localStorage.getItem('ticketToken')).toBe('abc.def.ghi');
+    expect(await screen.findByText('Login page')).toBeInTheDocument();
+    expect(localStorage.getItem('ticketToken')).toBeNull();
   });
 
   it('shows the backend message for a duplicate email and stays on the page', async () => {

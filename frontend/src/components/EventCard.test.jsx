@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';import userEvent from '@testing-library/user-event';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import api from '../api/client';
 import EventCard from './EventCard';
 
@@ -26,22 +27,37 @@ beforeEach(() => {
 });
 
 describe('Book button', () => {
-  it('is shown on the card and enabled for an upcoming event with seats', () => {
+  it('is enabled for an upcoming event with seats', () => {
     render(<EventCard event={sampleEvent()} />);
-
     expect(screen.getByRole('button', { name: 'Book' })).toBeEnabled();
   });
 
   it('is disabled when the event is sold out', () => {
     render(<EventCard event={sampleEvent({ seatsAvailable: 0 })} />);
-
     expect(screen.getByRole('button', { name: 'Book' })).toBeDisabled();
   });
 
   it('is disabled when the event has already started', () => {
     render(<EventCard event={sampleEvent({ date: '2020-01-01T10:00:00.000Z' })} />);
-
     expect(screen.getByRole('button', { name: 'Book' })).toBeDisabled();
+  });
+
+  it('is disabled for a cancelled event', () => {
+    render(<EventCard event={sampleEvent({ status: 'cancelled' })} />);
+    expect(screen.getByRole('button', { name: 'Book' })).toBeDisabled();
+  });
+
+  it('is disabled for a completed event', () => {
+    render(<EventCard event={sampleEvent({ status: 'completed' })} />);
+    expect(screen.getByRole('button', { name: 'Book' })).toBeDisabled();
+  });
+});
+
+describe('card animation', () => {
+  it('lifts the card slightly on hover with a smooth transition', () => {
+    render(<EventCard event={sampleEvent()} />);
+    const card = screen.getByRole('article');
+    expect(card).toHaveClass('transition-transform', 'duration-300', 'hover:-translate-y-1');
   });
 });
 
@@ -58,16 +74,45 @@ describe('ticket picker inside the card', () => {
     );
   });
 
-  it('offers numbers from 1 up to the seats left and no more', async () => {
-    render(<EventCard event={sampleEvent({ seatsAvailable: 3 })} />);
+  it('starts at 1 ticket', async () => {
+    render(<EventCard event={sampleEvent()} />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Book' }));
 
-    const options = screen.getAllByRole('option').map((o) => o.value);
-    expect(options).toEqual(['1', '2', '3']);
+    expect(screen.getByTestId('ticket-count')).toHaveTextContent('1');
   });
 
-  it('closes when the cancel button at the top right is clicked', async () => {
+  it('+ increases the count and - decreases it', async () => {
+    render(<EventCard event={sampleEvent({ seatsAvailable: 5 })} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Book' }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Increase tickets' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Increase tickets' }));
+    expect(screen.getByTestId('ticket-count')).toHaveTextContent('3');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Decrease tickets' }));
+    expect(screen.getByTestId('ticket-count')).toHaveTextContent('2');
+  });
+
+  it('- is disabled at 1 ticket, so the count never goes below 1', async () => {
+    render(<EventCard event={sampleEvent()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Book' }));
+
+    expect(screen.getByRole('button', { name: 'Decrease tickets' })).toBeDisabled();
+    expect(screen.getByTestId('ticket-count')).toHaveTextContent('1');
+  });
+
+  it('+ is disabled at the seats left, so the count never goes above it', async () => {
+    render(<EventCard event={sampleEvent({ seatsAvailable: 3 })} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Book' }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Increase tickets' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Increase tickets' }));
+    expect(screen.getByRole('button', { name: 'Increase tickets' })).toBeDisabled();
+    expect(screen.getByTestId('ticket-count')).toHaveTextContent('3');
+  });
+
+  it('closes when the close button at the top right is clicked', async () => {
     render(<EventCard event={sampleEvent()} />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Book' }));
@@ -79,53 +124,40 @@ describe('ticket picker inside the card', () => {
 });
 
 describe('confirming a booking', () => {
-
-    it('shows the booking result in a popup with a blue Back button', async () => {
-        api.post.mockResolvedValue({ data: {} });
-        render(<EventCard event={sampleEvent({ seatsAvailable: 12 })} />);
-    
-        await userEvent.click(screen.getByRole('button', { name: 'Book' }));
-        await userEvent.click(screen.getByRole('button', { name: 'Confirm booking' }));
-    
-        const popup = await screen.findByRole('dialog');
-        expect(within(popup).getByText('Booked 1 ticket')).toBeInTheDocument();
-        expect(within(popup).getByRole('button', { name: 'Back' })).toHaveClass('bg-blue-600');
-      });
-    
-      it('closes the popup when Back is clicked', async () => {
-        api.post.mockResolvedValue({ data: {} });
-        render(<EventCard event={sampleEvent()} />);
-    
-        await userEvent.click(screen.getByRole('button', { name: 'Book' }));
-        await userEvent.click(screen.getByRole('button', { name: 'Confirm booking' }));
-        await userEvent.click(await screen.findByRole('button', { name: 'Back' }));
-    
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      });
-
   it('sends the chosen number of tickets to the book endpoint', async () => {
     api.post.mockResolvedValue({ data: {} });
     render(<EventCard event={sampleEvent()} />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Book' }));
-    await userEvent.selectOptions(screen.getByLabelText('Number of tickets'), '2');
+    await userEvent.click(screen.getByRole('button', { name: 'Increase tickets' }));
     await userEvent.click(screen.getByRole('button', { name: 'Confirm booking' }));
 
     expect(api.post).toHaveBeenCalledWith('/events/ev1/book', { tickets: 2 });
   });
 
-  it('shows "Booked N tickets", lowers the seats left, and stays on the card', async () => {
+  it('shows the booking result in a popup with a blue Back button', async () => {
     api.post.mockResolvedValue({ data: {} });
     render(<EventCard event={sampleEvent({ seatsAvailable: 12 })} />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Book' }));
-    await userEvent.selectOptions(screen.getByLabelText('Number of tickets'), '2');
     await userEvent.click(screen.getByRole('button', { name: 'Confirm booking' }));
 
-    expect(await screen.findByText('Booked 2 tickets')).toBeInTheDocument();
+    const popup = await screen.findByRole('dialog');
+    expect(within(popup).getByText('Booked 1 ticket')).toBeInTheDocument();
+    expect(within(popup).getByRole('button', { name: 'Back' })).toHaveClass('bg-blue-600');
+  });
+
+  it('closes the popup when Back is clicked, and the seats left go down', async () => {
+    api.post.mockResolvedValue({ data: {} });
+    render(<EventCard event={sampleEvent({ seatsAvailable: 12 })} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Book' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Increase tickets' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm booking' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Back' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByText('10 seats left')).toBeInTheDocument();
-    expect(screen.getByText('Rock Night')).toBeInTheDocument();
-    expect(screen.queryByText('Choose tickets')).not.toBeInTheDocument();
   });
 
   it('shows the server message when the booking is refused', async () => {

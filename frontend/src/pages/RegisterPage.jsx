@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import api, { TOKEN_KEY } from '../api/client';
+import api from '../api/client';
 
 export default function RegisterPage() {
   const navigate = useNavigate();
@@ -14,9 +14,7 @@ export default function RegisterPage() {
     setError('');
     try {
       await api.post('/auth/register', { name, email, password });
-      const { data } = await api.post('/auth/login', { email, password });
-      localStorage.setItem(TOKEN_KEY, data.token);
-      navigate('/');
+      navigate('/login');
     } catch (err) {
       setError(err.response?.data?.message || 'Could not register. Try again.');
     }

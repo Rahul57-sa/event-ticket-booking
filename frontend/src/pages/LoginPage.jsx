@@ -44,6 +44,9 @@ export default function LoginPage() {
             onChange={(e) => setPassword(e.target.value)}
             className="mt-1 w-full rounded border border-slate-300 px-3 py-2"
           />
+          <div className="mt-1 text-right">
+            <Link to="/forgot-password" className="text-sm text-blue-600 underline">Forgot password?</Link>
+          </div>
         </div>
         <button type="submit" className="w-full rounded bg-blue-600 py-2 font-semibold text-white hover:bg-blue-700">
           Log in

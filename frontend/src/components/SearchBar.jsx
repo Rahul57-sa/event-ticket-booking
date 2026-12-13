@@ -78,7 +78,7 @@ export default function SearchBar({ onSearch }) {
         <button
           type="button"
           onClick={clearAll}
-          className="rounded border border-slate-400 px-4 py-2 text-slate-700 hover:bg-slate-100"
+          className="rounded cursor-pointer border  border-slate-400 px-4 py-2 text-slate-700 hover:bg-slate-200"
         >
           Clear filters
         </button>

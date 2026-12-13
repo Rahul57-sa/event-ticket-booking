@@ -45,9 +45,13 @@ export default function EventCard({ event }) {
     setPickerError('');
   }
 
+  function changeTickets(delta) {
+    setTickets((current) => Math.min(seats, Math.max(1, current + delta)));
+  }
+
   async function confirmBooking() {
     setPickerError('');
-    const count = Number(tickets);
+    const count = tickets;
     try {
       await api.post(`/events/${event.id}/book`, { tickets: count });
       setSeats((current) => current - count);
@@ -58,10 +62,8 @@ export default function EventCard({ event }) {
     }
   }
 
-  const seatOptions = Array.from({ length: seats }, (_, i) => i + 1);
-
   return (
-    <article className="relative bg-white rounded-xl shadow p-5 pt-14 flex flex-col gap-2">
+    <article className="relative bg-white rounded-xl shadow p-5 pt-14 flex flex-col gap-2 transition-transform duration-300 hover:-translate-y-1 hover:shadow-lg">
       <span
         data-testid="status-badge"
         className={`absolute top-3 left-3 flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold ${style.badge}`}
@@ -73,7 +75,7 @@ export default function EventCard({ event }) {
       {pickerOpen && (
         <div
           data-testid="picker"
-          className="rounded-lg border border-green-500 bg-green-50 p-4 space-y-3"
+          className="rounded-lg border border-green-500 bg-green-50 p-4 space-y-3 animate-[fadeIn_0.3s_ease-out]"
         >
           <div className="flex items-center justify-between">
             <h3 className="font-semibold text-green-700">Choose tickets</h3>
@@ -86,24 +88,34 @@ export default function EventCard({ event }) {
               ✕
             </button>
           </div>
-          <div>
-            <label htmlFor={`tickets-${event.id}`} className="block text-sm text-slate-700">
-              Number of tickets
-            </label>
-            <select
-              id={`tickets-${event.id}`}
-              aria-label="Number of tickets"
-              value={tickets}
-              onChange={(e) => setTickets(Number(e.target.value))}
-              className="mt-1 w-full rounded border border-slate-300 px-3 py-2 bg-white"
+
+          <div className="flex items-center justify-center gap-4">
+            <button
+              type="button"
+              aria-label="Decrease tickets"
+              onClick={() => changeTickets(-1)}
+              disabled={tickets <= 1}
+              className="h-10 w-10 rounded-full bg-white border border-green-600 text-xl font-bold text-green-700 hover:bg-green-100 disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              {seatOptions.map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
+              −
+            </button>
+            <span
+              data-testid="ticket-count"
+              className="min-w-[3rem] text-center text-2xl font-bold text-slate-800"
+            >
+              {tickets}
+            </span>
+            <button
+              type="button"
+              aria-label="Increase tickets"
+              onClick={() => changeTickets(1)}
+              disabled={tickets >= seats}
+              className="h-10 w-10 rounded-full bg-white border border-green-600 text-xl font-bold text-green-700 hover:bg-green-100 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              +
+            </button>
           </div>
+
           {pickerError && <p role="alert" className="text-sm text-red-600">{pickerError}</p>}
           <button
             type="button"
@@ -144,7 +156,7 @@ export default function EventCard({ event }) {
           aria-label="Booking confirmed"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
         >
-          <div className="w-full max-w-sm rounded-xl bg-white p-6 shadow-xl text-center space-y-4">
+          <div className="w-full max-w-sm rounded-xl bg-white p-6 shadow-xl text-center space-y-4 animate-[fadeIn_0.3s_ease-out]">
             <p className="text-lg font-semibold text-slate-800">{booked}</p>
             <button
               type="button"
