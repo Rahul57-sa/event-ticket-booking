@@ -3,7 +3,7 @@ import api from '../api/client';
 
 const EMPTY_FORM = { name: '', venue: '', category: 'concert', dateTime: '', price: '', seats: '' };
 const inputClass = 'mt-1 w-full rounded border border-slate-300 px-3 py-2 bg-white';
-const buttonClass = 'rounded bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700';
+const buttonClass = ' rounded bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700';
 const sectionClass = 'bg-white rounded-xl shadow p-5 space-y-4';
 import { getName } from '../api/session';
 
@@ -136,7 +136,7 @@ function AdminEventRow({ event, onDone, onError }) {
           Cancel event
         </button>
         <button type="button" onClick={deleteEvent}
-          className="rounded bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700">
+          className=" rounded bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700">
           Delete event
         </button>
       </div>

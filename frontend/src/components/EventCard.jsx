@@ -161,7 +161,7 @@ export default function EventCard({ event }) {
             <button
               type="button"
               onClick={() => setBooked('')}
-              className="w-full rounded bg-blue-600 py-2 font-semibold text-white hover:bg-blue-700"
+              className=" w-full rounded bg-blue-600 py-2 font-semibold text-white hover:bg-blue-700 "
             >
               Back
             </button>

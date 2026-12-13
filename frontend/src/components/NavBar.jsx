@@ -23,7 +23,7 @@ export default function NavBar() {
       <button
         type="button"
         onClick={logout}
-        className="rounded bg-red-600 px-3 py-2 font-semibold text-white hover:bg-red-700"
+        className="rounded bg-black px-3 py-2 font-semibold text-white hover:bg-gray-500 cursor-pointer"
       >
         Logout
       </button>
