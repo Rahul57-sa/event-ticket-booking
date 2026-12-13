@@ -20,4 +20,14 @@ async function login(req, res, next) {
   }
 }
 
-module.exports = { register , login };
+// Handles POST /api/auth/reset-password
+async function resetPassword(req, res, next) {
+  try {
+    const result = await authService.resetPassword(req.body);
+    res.status(200).json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { register, login, resetPassword };

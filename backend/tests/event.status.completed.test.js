@@ -84,12 +84,13 @@ describe('completing events whose date has passed', () => {
   });
 
   describe('listing and searching', () => {
-    it('stores the completed status when the event list is requested', async () => {
+    it('lists a past event with status completed, and stores that status', async () => {
       const { token } = await loginAs('user');
       const past = await saveEvent({ date: daysFromNow(-1) });
       const res = await auth(request(app).get('/api/events'), token);
       expect(res.status).toBe(200);
-      expect(res.body.events).toHaveLength(0);
+      expect(res.body.events).toHaveLength(1);
+      expect(res.body.events[0].status).toBe('completed');
       expect(await statusOfEvent(past._id)).toBe('completed');
     });
 

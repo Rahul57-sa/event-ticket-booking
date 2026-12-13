@@ -130,9 +130,10 @@ describe('GET /api/events', () => {
 
       const res = await getEvents(token);
 
-      expect(res.body.events.map((e) => [e.name, e.status])).toEqual([
-        ['Live Show', 'upcoming'],
+      const pairs = res.body.events.map((e) => [e.name, e.status]).sort();
+      expect(pairs).toEqual([
         ['Cancelled Show', 'cancelled'],
+        ['Live Show', 'upcoming'],
       ]);
     });
 

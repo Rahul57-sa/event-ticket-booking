@@ -3,11 +3,10 @@ const Counter = require('../models/Counter');
 const { buildEventCode } = require('../utils/eventCode');
 const AppError = require('../utils/AppError');
 const { assertValidId, assertWholeNumber } = require('../utils/validators');
-const MAX_CODE_ATTEMPTS = 50;
-const CUSTOM_CODE_PATTERN = /^[A-Z0-9-]{1,20}$/;
 const { completePastEvents } = require('./eventStatusService');
 
-
+const MAX_CODE_ATTEMPTS = 50;
+const CUSTOM_CODE_PATTERN = /^[A-Z0-9-]{1,20}$/;
 
 // Text field that must be a non-empty string. Returns it trimmed.
 function requireText(value, field) {
@@ -21,33 +20,31 @@ function requireText(value, field) {
 
 // Throws 400 unless the value is a number of 0 or more.
 function assertPrice(price) {
-    if (typeof price !== 'number' || !Number.isFinite(price) || price < 0) {
-      throw new AppError('price must be a number of 0 or more', 400);
-    }
+  if (typeof price !== 'number' || !Number.isFinite(price) || price < 0) {
+    throw new AppError('price must be a number of 0 or more', 400);
   }
-  
+}
 
-  // Returns the event with this id if it exists and is not deleted, otherwise throws 404.
-  async function findLiveEventOrFail(id) {
-    const event = await Event.findLiveById(id);
-    if (!event) {
-      throw new AppError('Event not found', 404);
-    }
-    return event;
+// Returns the event with this id if it exists and is not deleted, otherwise throws 404.
+async function findLiveEventOrFail(id) {
+  const event = await Event.findLiveById(id);
+  if (!event) {
+    throw new AppError('Event not found', 404);
   }
+  return event;
+}
 
-  // Turns date text into a Date. Throws 400 if it is not a valid date or not in the future.
-  function parseFutureDate(date) {
-    const parsed = new Date(date);
-    if (typeof date !== 'string' || Number.isNaN(parsed.getTime())) {
-      throw new AppError('date must be a valid date and time', 400);
-    }
-    if (parsed <= new Date()) {
-      throw new AppError('date must be in the future', 400);
-    }
-    return parsed;
+// Turns date text into a Date. Throws 400 if it is not a valid date or not in the future.
+function parseFutureDate(date) {
+  const parsed = new Date(date);
+  if (typeof date !== 'string' || Number.isNaN(parsed.getTime())) {
+    throw new AppError('date must be a valid date and time', 400);
   }
-
+  if (parsed <= new Date()) {
+    throw new AppError('date must be in the future', 400);
+  }
+  return parsed;
+}
 
 // Checks the raw request body and returns clean data ready to save.
 // Only the listed fields are picked, so extras like "status" or "id" are ignored.
@@ -60,7 +57,7 @@ function cleanEventData({ eventCode, name, venue, category, date, price, seatsAv
     throw new AppError(`category must be one of: ${CATEGORIES.join(', ')}`, 400);
   }
 
-   const eventDate = parseFutureDate(date);
+  const eventDate = parseFutureDate(date);
   assertPrice(price);
   assertWholeNumber(seatsAvailable, 1, 'seatsAvailable');
 
@@ -110,50 +107,54 @@ async function generateEventCode(name, category) {
 // Decides which code the new event gets: the admin's own code (after a
 // duplicate check) or a generated one.
 async function resolveEventCode(customCode, name, category) {
-    if (!customCode) {
-      return generateEventCode(name, category);
-    }
-    if (await Event.exists({ eventCode: customCode, ...NOT_DELETED })) {
-      throw new AppError('Event code already exists', 409);
-    }
-    return customCode;
+  if (!customCode) {
+    return generateEventCode(name, category);
   }
+  if (await Event.exists({ eventCode: customCode, ...NOT_DELETED })) {
+    throw new AppError('Event code already exists', 409);
+  }
+  return customCode;
+}
 
 // Validates the data and saves a new upcoming event.
 async function createEvent(data) {
-    const clean = cleanEventData(data);
-    const eventCode = await resolveEventCode(clean.eventCode, clean.name, clean.category);
-  
-    try {
-      return await Event.create({ ...clean, eventCode, status: 'upcoming' });
-    } catch (err) {
-      // Safety net for two requests saving the same code at the same instant.
-      if (err.code === 11000) {
-        throw new AppError('Event code already exists', 409);
-      }
-      throw err;
-    }
-  }
+  const clean = cleanEventData(data);
+  const eventCode = await resolveEventCode(clean.eventCode, clean.name, clean.category);
 
- // The conditions that make an event "upcoming": the stored status says so AND
-// the date has not passed. Nothing changes the status by itself as time passes,
-// so the date check is needed. Kept in one place so the search feature can reuse it.
+  try {
+    return await Event.create({ ...clean, eventCode, status: 'upcoming' });
+  } catch (err) {
+    // Safety net for two requests saving the same code at the same instant.
+    if (err.code === 11000) {
+      throw new AppError('Event code already exists', 409);
+    }
+    throw err;
+  }
+}
+
+// The conditions that make an event "upcoming": the stored status says so AND
+// the date has not passed. Used for booking and adding seats.
 function upcomingFilter() {
-    return { status: 'upcoming', date: { $gt: new Date() } };
-  }
-  
-  // Compare function for sort(): earlier dates come first.
-  const byDateAscending = (a, b) => a.date - b.date;
-  
-  // Returns every event that is still upcoming, soonest first.
-  // Data comes from the "events" collection in MongoDB.
-  async function getUpcomingEvents() {
-    await completePastEvents();
-    const events = await Event.findLive(upcomingFilter());
-    return events.sort(byDateAscending);
-  }
-  
-  
+  return { status: 'upcoming', date: { $gt: new Date() } };
+}
+
+// Events shown to users: upcoming, cancelled and completed.
+// Deleted events are already removed by Event.findLive.
+function listedFilter() {
+  return { status: { $in: ['upcoming', 'cancelled', 'completed'] } };
+}
+
+// Compare function for sort(): earlier dates come first.
+const byDateAscending = (a, b) => a.date - b.date;
+
+// Returns every listed event (upcoming, cancelled, completed), soonest first.
+// Data comes from the "events" collection in MongoDB.
+async function getUpcomingEvents() {
+  await completePastEvents();
+  const events = await Event.findLive(listedFilter());
+  return events.sort(byDateAscending);
+}
+
 // ---- Search -------------------------------------------------------------
 // Each filter below looks at ONE field the user may have typed. It returns a
 // MongoDB condition, or null when that field was not typed (so it is skipped).
@@ -162,139 +163,139 @@ function upcomingFilter() {
 // sent or is blank, otherwise the trimmed text. Sending the same filter twice
 // (?name=a&name=b) makes Express give an array, which we reject.
 function cleanText(value, field) {
-    if (value === undefined) {
-      return undefined;
-    }
-    if (typeof value !== 'string') {
-      throw new AppError(`${field} must be sent only once, as text`, 400);
-    }
-    const trimmed = value.trim();
-    return trimmed === '' ? undefined : trimmed;
+  if (value === undefined) {
+    return undefined;
   }
-  
-  // Puts a backslash before characters that have a special meaning in a regular
-  // expression, so a search for "(" or ".*" is treated as plain text.
-  function escapeRegex(text) {
-    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (typeof value !== 'string') {
+    throw new AppError(`${field} must be sent only once, as text`, 400);
   }
-  
-  // Shared by the name and venue filters: the field contains the typed text
+  const trimmed = value.trim();
+  return trimmed === '' ? undefined : trimmed;
+}
+
+// Puts a backslash before characters that have a special meaning in a regular
+// expression, so a search for "(" or ".*" is treated as plain text.
+function escapeRegex(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// Shared by the name and venue filters: the field contains the typed text
 // (capital letters ignored). Returns null when nothing was typed.
 function containsText(field, value) {
-    const text = cleanText(value, field);
-    if (!text) {
-      return null;
-    }
-    return { [field]: { $regex: escapeRegex(text), $options: 'i' } };
+  const text = cleanText(value, field);
+  if (!text) {
+    return null;
   }
-  
-  // Name filter: the event name contains the typed text.
-  function filterByName(name) {
-    return containsText('name', name);
+  return { [field]: { $regex: escapeRegex(text), $options: 'i' } };
+}
+
+// Name filter: the event name contains the typed text.
+function filterByName(name) {
+  return containsText('name', name);
+}
+
+// Venue filter: the venue contains the typed text.
+function filterByVenue(venue) {
+  return containsText('venue', venue);
+}
+
+// Category filter: must be exactly one of the allowed categories.
+function filterByCategory(category) {
+  const text = cleanText(category, 'category');
+  if (!text) {
+    return null;
   }
-  
-  // Venue filter: the venue contains the typed text.
-  function filterByVenue(venue) {
-    return containsText('venue', venue);
+  if (!CATEGORIES.includes(text)) {
+    throw new AppError(`category must be one of: ${CATEGORIES.join(', ')}`, 400);
   }
-  
-  // Category filter: must be exactly one of the allowed categories.
-  function filterByCategory(category) {
-    const text = cleanText(category, 'category');
-    if (!text) {
-      return null;
-    }
-    if (!CATEGORIES.includes(text)) {
-      throw new AppError(`category must be one of: ${CATEGORIES.join(', ')}`, 400);
-    }
-    return { category: text };
+  return { category: text };
+}
+
+// Turns typed date text into a Date. For an end date written as a plain day
+// (2027-01-31) we move to the last moment of that day, so the whole day counts.
+function parseSearchDate(value, field, isEndDate) {
+  const text = cleanText(value, field);
+  if (!text) {
+    return undefined;
   }
-  
-  // Turns typed date text into a Date. For an end date written as a plain day
-  // (2027-01-31) we move to the last moment of that day, so the whole day counts.
-  function parseSearchDate(value, field, isEndDate) {
-    const text = cleanText(value, field);
-    if (!text) {
-      return undefined;
-    }
-    const date = new Date(text);
-    if (Number.isNaN(date.getTime())) {
-      throw new AppError(`${field} must be a valid date, for example 2027-01-31`, 400);
-    }
-    if (isEndDate && /^\d{4}-\d{2}-\d{2}$/.test(text)) {
-      return new Date(date.getTime() + 24 * 60 * 60 * 1000 - 1);
-    }
-    return date;
+  const date = new Date(text);
+  if (Number.isNaN(date.getTime())) {
+    throw new AppError(`${field} must be a valid date, for example 2027-01-31`, 400);
   }
-  
-  // Builds a MongoDB range using only the ends that were typed:
+  if (isEndDate && /^\d{4}-\d{2}-\d{2}$/.test(text)) {
+    return new Date(date.getTime() + 24 * 60 * 60 * 1000 - 1);
+  }
+  return date;
+}
+
+// Builds a MongoDB range using only the ends that were typed:
 // { $gte: min, $lte: max }. Shared by the date and price filters.
 function buildRange(min, max) {
-    const range = {};
-    if (min !== undefined) {
-      range.$gte = min;
-    }
-    if (max !== undefined) {
-      range.$lte = max;
-    }
-    return range;
+  const range = {};
+  if (min !== undefined) {
+    range.$gte = min;
   }
+  if (max !== undefined) {
+    range.$lte = max;
+  }
+  return range;
+}
 
-  // Date range filter: uses dateFrom and/or dateTo (both days are included).
-  function filterByDateRange(dateFrom, dateTo) {
-    const from = parseSearchDate(dateFrom, 'dateFrom', false);
-    const to = parseSearchDate(dateTo, 'dateTo', true);
-    if (from === undefined && to === undefined) {
-      return null;
-    }
-    if (from !== undefined && to !== undefined && from > to) {
-      throw new AppError('dateFrom must not be later than dateTo', 400);
-    }
-      return { date: buildRange(from, to) };
-    }
-  
-  // Turns typed price text into a number of 0 or more.
-  function parseSearchPrice(value, field) {
-    const text = cleanText(value, field);
-    if (!text) {
-      return undefined;
-    }
-    if (!/^\d+(\.\d+)?$/.test(text)) {
-      throw new AppError(`${field} must be a number of 0 or more`, 400);
-    }
-    return Number(text);
+// Date range filter: uses dateFrom and/or dateTo (both days are included).
+function filterByDateRange(dateFrom, dateTo) {
+  const from = parseSearchDate(dateFrom, 'dateFrom', false);
+  const to = parseSearchDate(dateTo, 'dateTo', true);
+  if (from === undefined && to === undefined) {
+    return null;
   }
-  
-  // Price range filter: uses minPrice and/or maxPrice (both ends are included).
-  function filterByPriceRange(minPrice, maxPrice) {
-    const min = parseSearchPrice(minPrice, 'minPrice');
-    const max = parseSearchPrice(maxPrice, 'maxPrice');
-    if (min === undefined && max === undefined) {
-      return null;
-    }
-    if (min !== undefined && max !== undefined && min > max) {
-      throw new AppError('minPrice must not be higher than maxPrice', 400);
-    }
-    return { price: buildRange(min, max) };
+  if (from !== undefined && to !== undefined && from > to) {
+    throw new AppError('dateFrom must not be later than dateTo', 400);
   }
-  
-  // Searches upcoming events using whichever filters the user typed.
-  // Data in:  req.query from the URL, e.g. { name: 'rock', maxPrice: '1000' }.
-  // Every filter that was typed must match (AND). No filters returns all upcoming events.
-  async function searchEvents(filters) {
-    await completePastEvents();
-    const conditions = [
-      filterByName(filters.name),
-      filterByVenue(filters.venue),
-      filterByCategory(filters.category),
-      filterByDateRange(filters.dateFrom, filters.dateTo),
-      filterByPriceRange(filters.minPrice, filters.maxPrice),
-    ].filter(Boolean);
-  
-    const events = await Event.findLive({ $and: [upcomingFilter(), ...conditions] });
-    return events.sort(byDateAscending);
+  return { date: buildRange(from, to) };
+}
+
+// Turns typed price text into a number of 0 or more.
+function parseSearchPrice(value, field) {
+  const text = cleanText(value, field);
+  if (!text) {
+    return undefined;
   }
-  
+  if (!/^\d+(\.\d+)?$/.test(text)) {
+    throw new AppError(`${field} must be a number of 0 or more`, 400);
+  }
+  return Number(text);
+}
+
+// Price range filter: uses minPrice and/or maxPrice (both ends are included).
+function filterByPriceRange(minPrice, maxPrice) {
+  const min = parseSearchPrice(minPrice, 'minPrice');
+  const max = parseSearchPrice(maxPrice, 'maxPrice');
+  if (min === undefined && max === undefined) {
+    return null;
+  }
+  if (min !== undefined && max !== undefined && min > max) {
+    throw new AppError('minPrice must not be higher than maxPrice', 400);
+  }
+  return { price: buildRange(min, max) };
+}
+
+// Searches listed events (upcoming, cancelled, completed) using whichever
+// filters the user typed. Every filter that was typed must match (AND).
+// Data in:  req.query from the URL, e.g. { name: 'rock', maxPrice: '1000' }.
+async function searchEvents(filters) {
+  await completePastEvents();
+  const conditions = [
+    filterByName(filters.name),
+    filterByVenue(filters.venue),
+    filterByCategory(filters.category),
+    filterByDateRange(filters.dateFrom, filters.dateTo),
+    filterByPriceRange(filters.minPrice, filters.maxPrice),
+  ].filter(Boolean);
+
+  const events = await Event.findLive({ $and: [listedFilter(), ...conditions] });
+  return events.sort(byDateAscending);
+}
+
 // ---- Update -------------------------------------------------------------
 // An admin may change: price, seatsAvailable, date, status and eventCode.
 // Each function below handles ONE of those fields. It receives the value the
