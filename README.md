@@ -47,7 +47,6 @@ A full-stack MERN application where users browse events, book tickets, and manag
 
 ## Screenshots
 
-> Add your own screenshots to `docs/screenshots/` using these file names.
 
 | Login | Register |
 |---|---|
